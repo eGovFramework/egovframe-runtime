@@ -7,9 +7,9 @@ import org.egovframe.rte.fdl.excel.config.ExcelTestConfig;
 import org.egovframe.rte.fdl.excel.util.EgovExcelUtil;
 import org.egovframe.rte.fdl.excel.vo.PersonHourVO;
 import org.egovframe.rte.fdl.filehandling.EgovFileUtil;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.jxls.builder.JxlsOutputFile;
 import org.jxls.transform.poi.JxlsPoiTemplateFillerBuilder;
 import org.slf4j.Logger;
@@ -18,6 +18,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.io.*;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -31,12 +32,9 @@ public class EgovExcelServiceTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EgovExcelServiceTest.class);
     private final String fileLocation = "testdata";
-    private final String outputLocation = "target/test-outputs";
 
-    @BeforeAll
-    static void createOutputDir() throws IOException {
-        java.nio.file.Files.createDirectories(java.nio.file.Paths.get("target/test-outputs"));
-    }
+    @TempDir
+    Path tempDir;
 
     @Resource(name = "excelService")
     private EgovExcelService excelService;
@@ -51,11 +49,7 @@ public class EgovExcelServiceTest {
         String sheetName1 = "first sheet";
         String sheetName2 = "second sheet";
 
-        StringBuilder sb = new StringBuilder();
-        sb.append(outputLocation).append("/").append("testWriteExcelFile.xls");
-        if (EgovFileUtil.isExistsFile(sb.toString())) {
-            EgovFileUtil.delete(new File(sb.toString()));
-        }
+        String path = tempDir.resolve("testWriteExcelFile.xls").toString();
 
         Workbook workbook = new HSSFWorkbook();
         workbook.createSheet(sheetName1);
@@ -63,10 +57,10 @@ public class EgovExcelServiceTest {
         workbook.createSheet();
 
         // 엑셀 파일 생성
-        Workbook workbook1 = excelService.createWorkbook(workbook, sb.toString());
+        Workbook workbook1 = excelService.createWorkbook(workbook, path);
 
         // 파일 존재 확인, 저장된 Sheet명 일치 점검
-        assertTrue(EgovFileUtil.isExistsFile(sb.toString()));
+        assertTrue(EgovFileUtil.isExistsFile(path));
         assertEquals(sheetName1, workbook1.getSheetName(0));
         assertEquals(sheetName2, workbook1.getSheetName(1));
 
@@ -84,11 +78,7 @@ public class EgovExcelServiceTest {
         short rownum = 2;
         int cellnum = 2;
 
-        StringBuilder sb = new StringBuilder();
-        sb.append(outputLocation).append("/").append("testModifyCellContents.xls");
-        if (EgovFileUtil.isExistsFile(sb.toString())) {
-            EgovFileUtil.delete(new File(sb.toString()));
-        }
+        String path = tempDir.resolve("testModifyCellContents.xls").toString();
 
         // 엑셀 파일 생성
         Workbook workbook = new HSSFWorkbook();
@@ -106,10 +96,10 @@ public class EgovExcelServiceTest {
         cell.setCellStyle(cellStyle);
 
         // 엑셀 파일 저장
-        excelService.createWorkbook(workbook, sb.toString());
+        excelService.createWorkbook(workbook, path);
 
         // 엑셀 파일 로드
-        Workbook workbook2 = excelService.loadWorkbook(sb.toString());
+        Workbook workbook2 = excelService.loadWorkbook(path);
         Sheet sheet1 = workbook2.getSheetAt(0);
         Row row1 = sheet1.getRow(rownum);
         Cell cell1 = row1.getCell(cellnum);
@@ -131,11 +121,7 @@ public class EgovExcelServiceTest {
         short rowheight = 40 * 10;
         int columnwidth = 30;
 
-        StringBuilder sb = new StringBuilder();
-        sb.append(outputLocation).append("/").append("testWriteExcelFileAttribute.xls");
-        if (EgovFileUtil.isExistsFile(sb.toString())) {
-            EgovFileUtil.delete(new File(sb.toString()));
-        }
+        String path = tempDir.resolve("testWriteExcelFileAttribute.xls").toString();
 
         HSSFWorkbook workbook = new HSSFWorkbook();
         HSSFSheet sheet = workbook.createSheet("new sheet");
@@ -152,7 +138,7 @@ public class EgovExcelServiceTest {
         hssfCellStyle.setFillBackgroundColor(IndexedColors.RED.getIndex()); // 배경색
         sheet.setDefaultColumnStyle((short) 0, hssfCellStyle);
 
-        Workbook workbook1 = excelService.createWorkbook(workbook, sb.toString());
+        Workbook workbook1 = excelService.createWorkbook(workbook, path);
         Sheet sheet1 = workbook1.getSheetAt(0);
         assertEquals(rowheight, sheet1.getDefaultRowHeight());
         assertEquals(columnwidth, sheet1.getDefaultColumnWidth());
@@ -172,11 +158,7 @@ public class EgovExcelServiceTest {
     public void testModifyDocAttribute() throws IOException {
         LOGGER.debug("### EgovExcelServiceTest testModifyDocAttribute() Start ");
 
-        StringBuilder sb = new StringBuilder();
-        sb.append(outputLocation).append("/").append("testModifyDocAttribute.xls");
-        if (EgovFileUtil.isExistsFile(sb.toString())) {
-            EgovFileUtil.delete(new File(sb.toString()));
-        }
+        String path = tempDir.resolve("testModifyDocAttribute.xls").toString();
 
         Workbook workbook = new HSSFWorkbook();
         workbook.createSheet();
@@ -198,11 +180,11 @@ public class EgovExcelServiceTest {
         footer.setRight("Right Footer");
 
         // 엑셀 파일 저장
-        excelService.createWorkbook(workbook, sb.toString());
-        assertTrue(EgovFileUtil.isExistsFile(sb.toString()));
+        excelService.createWorkbook(workbook, path);
+        assertTrue(EgovFileUtil.isExistsFile(path));
 
         // 검증
-        Workbook workbook1 = excelService.loadWorkbook(sb.toString());
+        Workbook workbook1 = excelService.loadWorkbook(path);
         Sheet sheet1 = workbook1.getSheet("doc test sheet");
 
         Header header1 = sheet1.getHeader();
@@ -225,11 +207,7 @@ public class EgovExcelServiceTest {
     public void testGetCellContents() throws IOException {
         LOGGER.debug("### EgovExcelServiceTest testGetCellContents() Start ");
 
-        StringBuilder sb = new StringBuilder();
-        sb.append(outputLocation).append("/").append("testGetCellContents.xls");
-        if (EgovFileUtil.isExistsFile(sb.toString())) {
-            EgovFileUtil.delete(new File(sb.toString()));
-        }
+        String path = tempDir.resolve("testGetCellContents.xls").toString();
 
         Workbook workbook = new HSSFWorkbook();
         workbook.createSheet();
@@ -246,10 +224,10 @@ public class EgovExcelServiceTest {
         }
 
         // 엑셀 파일 저장
-        excelService.createWorkbook(workbook, sb.toString());
+        excelService.createWorkbook(workbook, path);
 
         // 검증
-        Workbook workbook1 = excelService.loadWorkbook(sb.toString());
+        Workbook workbook1 = excelService.loadWorkbook(path);
         Sheet sheet1 = workbook1.getSheet("cell test sheet");
         for (int i = 0; i < 100; i++) {
             Row row1 = sheet1.getRow(i);
@@ -269,12 +247,7 @@ public class EgovExcelServiceTest {
     public void testModifyCellAttribute() throws IOException {
         LOGGER.debug("### EgovExcelServiceTest testModifyCellAttribute() Start ");
 
-        StringBuilder sb = new StringBuilder();
-        sb.append(outputLocation).append("/").append("testModifyCellAttribute.xls");
-        if (EgovFileUtil.isExistsFile(sb.toString())) {
-            EgovFileUtil.delete(new File(sb.toString()));
-            LOGGER.debug("### EgovExcelServiceTest testModifyCellAttribute() Delete File : {}", sb);
-        }
+        String path = tempDir.resolve("testModifyCellAttribute.xls").toString();
 
         Workbook workbook = new HSSFWorkbook();
         workbook.createSheet();
@@ -297,10 +270,10 @@ public class EgovExcelServiceTest {
         }
 
         // 엑셀 파일 저장
-        excelService.createWorkbook(workbook, sb.toString());
+        excelService.createWorkbook(workbook, path);
 
         // 검증
-        Workbook workbook1 = excelService.loadWorkbook(sb.toString());
+        Workbook workbook1 = excelService.loadWorkbook(path);
         Sheet sheet1 = workbook1.getSheet("cell test sheet2");
         CellStyle cellStyle1 = workbook1.getCellStyleAt((short) (workbook1.getNumCellStyles() - 1));
         Font font1 = ((HSSFCellStyle) cellStyle1).getFont(workbook1);
@@ -327,7 +300,7 @@ public class EgovExcelServiceTest {
         LOGGER.debug("### EgovExcelServiceTest testUseTemplate1() Start ");
 
         StringBuilder sb = new StringBuilder().append(fileLocation).append("/template/").append("template1.xls");
-        StringBuilder sbResult = new StringBuilder().append(outputLocation).append("/").append("testUseTemplate1.xls");
+        String resultPath = tempDir.resolve("testUseTemplate1.xls").toString();
 
         Object[][] sample_data = {
                 {"Yegor Kozlov", "YK", 5.0, 8.0, 10.0, 5.0, 5.0, 7.0, 6.0},
@@ -352,13 +325,13 @@ public class EgovExcelServiceTest {
 
         // 수식 재계산
         workbook.getCreationHelper().createFormulaEvaluator().evaluateAll();
-        FileOutputStream out = new FileOutputStream(sbResult.toString());
+        FileOutputStream out = new FileOutputStream(resultPath);
         workbook.write(out);
         out.close();
         in.close();
 
         // 검증
-        Workbook workbook1 = excelService.loadWorkbook(sbResult.toString());
+        Workbook workbook1 = excelService.loadWorkbook(resultPath);
         Sheet sheet1 = workbook1.getSheetAt(0);
         for (int i = 0; i < sample_data.length; i++) {
             Row row = sheet1.getRow(2 + i);
@@ -386,7 +359,7 @@ public class EgovExcelServiceTest {
         LOGGER.debug("### EgovExcelServiceTest testUseTemplate2() Start ");
 
         StringBuilder sb = new StringBuilder().append(fileLocation).append("/template/").append("template2.xls");
-        StringBuilder sbResult = new StringBuilder().append(outputLocation).append("/").append("testUseTemplate2.xls");
+        String resultPath = tempDir.resolve("testUseTemplate2.xls").toString();
 
         Double[][] value = {{5.0, 8.0, 10.0, 5.0, 5.0, 7.0, 6.0}, {4.0, 3.0, 1.0, 3.5, null, null, 4.0}};
 
@@ -418,10 +391,10 @@ public class EgovExcelServiceTest {
         JxlsPoiTemplateFillerBuilder.newInstance()
                 .withTemplate(sb.toString())
                 .build()
-                .fill(data, new JxlsOutputFile(new File(sbResult.toString())));
+                .fill(data, new JxlsOutputFile(new File(resultPath)));
 
         // 검증
-        Workbook workbook1 = excelService.loadWorkbook(sbResult.toString());
+        Workbook workbook1 = excelService.loadWorkbook(resultPath);
         Sheet sheet = workbook1.getSheetAt(0);
         for (int i = 0; i < 2; i++) {
             Row rowValue = sheet.getRow(i + 2);

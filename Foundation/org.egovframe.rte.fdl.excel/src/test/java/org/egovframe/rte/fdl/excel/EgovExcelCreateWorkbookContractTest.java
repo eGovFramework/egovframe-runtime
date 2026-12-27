@@ -6,19 +6,18 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.egovframe.rte.fdl.excel.config.ExcelTestConfig;
-import org.egovframe.rte.fdl.filehandling.EgovFileUtil;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.lang.reflect.Proxy;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -32,12 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ContextConfiguration(classes = ExcelTestConfig.class)
 public class EgovExcelCreateWorkbookContractTest {
 
-    private final String fileLocation = "target/test-outputs";
-
-    @BeforeAll
-    static void createOutputDir() throws IOException {
-        java.nio.file.Files.createDirectories(java.nio.file.Paths.get("target/test-outputs"));
-    }
+    @TempDir
+    Path tempDir;
 
     @Resource(name = "excelService")
     private EgovExcelService excelService;
@@ -47,10 +42,7 @@ public class EgovExcelCreateWorkbookContractTest {
      */
     @Test
     public void testCreateWorkbookReturnsWritableXssf() throws IOException {
-        String path = fileLocation + "/createContract.xlsx";
-        if (EgovFileUtil.isExistsFile(path)) {
-            EgovFileUtil.delete(new File(path));
-        }
+        String path = tempDir.resolve("createContract.xlsx").toString();
 
         XSSFWorkbook wb = new XSSFWorkbook();
         Sheet sheet = wb.createSheet("data");
@@ -70,10 +62,7 @@ public class EgovExcelCreateWorkbookContractTest {
      */
     @Test
     public void testCreateWorkbookReturnsWritableHssf() throws IOException {
-        String path = fileLocation + "/createContract.xls";
-        if (EgovFileUtil.isExistsFile(path)) {
-            EgovFileUtil.delete(new File(path));
-        }
+        String path = tempDir.resolve("createContract.xls").toString();
 
         HSSFWorkbook wb = new HSSFWorkbook();
         Sheet sheet = wb.createSheet("data");
@@ -93,10 +82,7 @@ public class EgovExcelCreateWorkbookContractTest {
      */
     @Test
     public void testOutputStreamClosedWhenWorkbookCloseFails() throws IOException {
-        String path = fileLocation + "/createContractCloseFails.xls";
-        if (EgovFileUtil.isExistsFile(path)) {
-            EgovFileUtil.delete(new File(path));
-        }
+        String path = tempDir.resolve("createContractCloseFails.xls").toString();
 
         OutputStream[] captured = new OutputStream[1];
         Workbook wb = closeFailingWorkbook(captured);
