@@ -1099,7 +1099,6 @@
                     <configuration>
                         <reportFormat>xml</reportFormat>
                         <excludes>
-                            <exclude>**/Abstract*.java</exclude>
                             <exclude>**/*Suite.java</exclude>
                         </excludes>
                         <includes>
