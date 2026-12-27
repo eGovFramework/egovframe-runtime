@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.batch.item.Chunk;
 import org.springframework.batch.item.ExecutionContext;
-import org.springframework.batch.item.WriteFailedException;
 import org.springframework.batch.item.file.transform.PassThroughLineAggregator;
 import org.springframework.batch.support.transaction.ResourcelessTransactionManager;
 import org.springframework.core.io.FileSystemResource;
@@ -15,9 +14,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * 청크 재시도(트랜잭션 롤백 후 같은 청크로 write() 재호출) 시 쓴 바이트 수를 누적 카운터로 세면 실제 파일 크기와
@@ -47,31 +45,20 @@ public class EgovSafeFlatFileItemWriterChunkRetryTest {
         TransactionTemplate transactionTemplate = new TransactionTemplate(new ResourcelessTransactionManager());
 
         writer.open(new ExecutionContext());
+        try {
+            transactionTemplate.executeWithoutResult(status -> {
+                assertDoesNotThrow(() -> writer.write(chunk), "첫 시도는 한도 이내이므로 성공해야 한다");
+                status.setRollbackOnly();
+            });
 
-        // 첫 시도: 트랜잭션 안에서 write() 후 롤백 — 트랜잭션 버퍼에 있던 이 청크는 임시 파일에 쓰이지 않음
-        transactionTemplate.execute(status -> {
-            try {
-                writer.write(chunk);
-            } catch (Exception ex) {
-                fail("첫 시도는 한도 이내라 실패하면 안 된다: " + ex.getMessage());
-            }
-            status.setRollbackOnly();
-            return null;
-        });
-
-        // 재시도: 같은 청크 재 write() — 파일 미반영(롤백)이므로 한도 이내 (누적 카운터면 롤백 미반영으로 이미 7B)
-        assertDoesNotThrow(() -> transactionTemplate.executeWithoutResult(status -> {
-            try {
-                writer.write(chunk);
-            } catch (WriteFailedException ex) {
-                throw new RuntimeException(ex);
-            } catch (Exception ex) {
-                throw new RuntimeException(ex);
-            }
-        }), "재시도된 청크는 실제 파일 크기가 한도 이내이므로 거부되면 안 된다");
+            transactionTemplate.executeWithoutResult(status ->
+                    assertDoesNotThrow(() -> writer.write(chunk), "롤백된 청크는 파일 크기 한도에 포함되지 않아야 한다"));
+        } finally {
+            writer.close();
+        }
 
         assertEquals(List.of("LINE-1"),
-                Files.readAllLines(new File(tempDir.toFile(), "retry.dat" + EgovSafeFlatFileItemWriter.TMP_SUFFIX).toPath()));
+                Files.readAllLines(tempDir.resolve("retry.dat" + EgovSafeFlatFileItemWriter.TMP_SUFFIX)));
     }
 
 }

@@ -39,6 +39,7 @@ import org.springframework.transaction.interceptor.RuleBasedTransactionAttribute
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 import javax.sql.DataSource;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
 @Configuration
@@ -54,6 +55,7 @@ public class BatchTestConfig {
     public DataSource dataSource() {
         return new EmbeddedDatabaseBuilder()
                 .setType(EmbeddedDatabaseType.HSQL)
+                .setScriptEncoding(StandardCharsets.UTF_8.name())
                 .addScript("classpath:META-INF/testdata/testdb.sql")
                 .generateUniqueName(true)
                 .build();
