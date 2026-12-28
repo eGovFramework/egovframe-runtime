@@ -5,6 +5,7 @@ import org.egovframe.rte.bat.config.jobs.PartitionFileToOneFileJob;
 import org.egovframe.rte.bat.sample.domain.trade.CustomerCredit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.item.ExecutionContext;
@@ -18,6 +19,7 @@ import org.springframework.context.ApplicationContextAware;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -61,21 +63,18 @@ public class EgovPartitionFileToOneFileFunctionalTests implements ApplicationCon
      * 배치작업 테스트
      */
     @Test
-    public void testUpdateCredit() throws Exception {
+    public void testUpdateCredit(@TempDir Path outputDir) throws Exception {
         assertTrue(applicationContext.containsBeanDefinition("outputTestReader"), "Define a prototype bean called 'outputTestReader' to check the output");
 
-        open(inputReader);
-        List<CustomerCredit> inputs = new ArrayList<CustomerCredit>(getCredits(inputReader));
-        close(inputReader);
+        List<CustomerCredit> inputs = getCredits(inputReader);
 
-        JobExecution jobExecution = jobLauncherTestUtils.launchJob();
+        JobExecution jobExecution = jobLauncherTestUtils.launchJob(jobLauncherTestUtils.getUniqueJobParametersBuilder()
+                .addString("outputDir", outputDir.toString()).toJobParameters());
         assertEquals(BatchStatus.COMPLETED, jobExecution.getStatus());
 
         @SuppressWarnings("unchecked")
-        ItemReader<CustomerCredit> outputReader = (ItemReader<CustomerCredit>) applicationContext.getBean("outputTestReader");
-        open(outputReader);
-        List<CustomerCredit> outputs = new ArrayList<CustomerCredit>(getCredits(outputReader));
-        close(outputReader);
+        ItemReader<CustomerCredit> outputReader = (ItemReader<CustomerCredit>) applicationContext.getBean("outputTestReader", outputDir);
+        List<CustomerCredit> outputs = getCredits(outputReader);
 
         // inputFile 과 outputFile 에 포함된 line 수 비교
         assertEquals(inputs.size(), outputs.size());
@@ -101,16 +100,18 @@ public class EgovPartitionFileToOneFileFunctionalTests implements ApplicationCon
     /**
      * 배치작업의 결과값을 List로 만드는 메소드
      */
-    @SuppressWarnings("unused")
     private List<CustomerCredit> getCredits(ItemReader<CustomerCredit> reader) throws Exception {
-        CustomerCredit credit;
-        List<CustomerCredit> result = new ArrayList<CustomerCredit>();
-        while ((credit = reader.read()) != null) {
-            int i = 0;
-            i++;
-            result.add(credit);
+        open(reader);
+        try {
+            List<CustomerCredit> result = new ArrayList<>();
+            CustomerCredit credit;
+            while ((credit = reader.read()) != null) {
+                result.add(credit);
+            }
+            return result;
+        } finally {
+            close(reader);
         }
-        return result;
     }
 
     /**
