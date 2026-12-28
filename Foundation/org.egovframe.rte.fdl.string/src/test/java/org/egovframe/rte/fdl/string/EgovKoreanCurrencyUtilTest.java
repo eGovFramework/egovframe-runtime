@@ -55,7 +55,7 @@ class EgovKoreanCurrencyUtilTest {
 
 	@Nested
 	@DisplayName("금액을 한글로 읽는다")
-	class 한글_읽기 {
+	class KoreanReading {
 
 		@Test
 		@DisplayName("한 자리와 0")
@@ -130,7 +130,7 @@ class EgovKoreanCurrencyUtilTest {
 
 	@Nested
 	@DisplayName("공문서 표기를 만든다")
-	class 공문서_표기 {
+	class OfficialDocumentFormat {
 
 		@Test
 		@DisplayName("일금 …원정 형식으로 적는다")

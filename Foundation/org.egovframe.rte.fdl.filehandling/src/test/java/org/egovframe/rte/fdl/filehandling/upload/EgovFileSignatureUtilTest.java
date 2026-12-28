@@ -64,7 +64,7 @@ class EgovFileSignatureUtilTest {
 
 	@Nested
 	@DisplayName("확장자 위장 탐지 — 이 유틸의 목적")
-	class 위장_탐지 {
+	class ExtensionSpoofing {
 
 		@Test
 		@DisplayName("스크립트 내용을 이미지 확장자로 올리면 거부한다")
@@ -93,7 +93,7 @@ class EgovFileSignatureUtilTest {
 
 	@Nested
 	@DisplayName("정상 파일은 통과시킨다")
-	class 정상_통과 {
+	class ValidFiles {
 
 		@Test
 		@DisplayName("등록된 포맷의 내용과 확장자가 맞으면 통과한다")
@@ -127,7 +127,7 @@ class EgovFileSignatureUtilTest {
 
 	@Nested
 	@DisplayName("계약의 경계 — 단독으로는 방어가 되지 않는다")
-	class 계약_경계 {
+	class ContractBoundaries {
 
 		@Test
 		@DisplayName("시그니처를 등록하지 않은 확장자는 내용을 보지 않고 통과시킨다")
@@ -179,7 +179,7 @@ class EgovFileSignatureUtilTest {
 
 	@Nested
 	@DisplayName("스트림으로도 검사한다")
-	class 스트림_검사 {
+	class StreamValidation {
 
 		@Test
 		@DisplayName("스트림 앞부분을 읽어 판정한다")
@@ -216,7 +216,7 @@ class EgovFileSignatureUtilTest {
 
 	@Nested
 	@DisplayName("내용으로 포맷을 판별한다")
-	class 포맷_판별 {
+	class FormatDetection {
 
 		@Test
 		@DisplayName("등록된 포맷의 이름을 돌려준다")
