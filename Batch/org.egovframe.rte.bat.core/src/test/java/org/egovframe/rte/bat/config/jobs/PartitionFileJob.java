@@ -29,6 +29,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Scope;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -37,6 +38,7 @@ import org.springframework.core.task.TaskExecutor;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.io.IOException;
+import java.nio.file.Path;
 
 /**
  * 파일 기반 파티셔닝(partitioning) 기능을 이용해 여러 CSV 파일을 병렬로 처리하는 배치 작업
@@ -115,21 +117,9 @@ public class PartitionFileJob {
     @Bean
     @StepScope
     public FlatFileItemWriter<CustomerCredit> itemWriter(
-            @Value("#{stepExecutionContext['fileName']}") String fileName) {
+            @Value("#{stepExecutionContext['outputFile']}") String outputFile) {
         FlatFileItemWriter<CustomerCredit> writer = new FlatFileItemWriter<>();
-
-        // fileName에서 파일명 추출하여 유니크한 출력 파일명 생성
-        String baseFileName = "partition";
-        if (fileName != null) {
-            // fileName에서 실제 파일명 부분만 추출
-            String[] parts = fileName.split("/");
-            String actualFileName = parts[parts.length - 1];
-            if (actualFileName.contains(".")) {
-                baseFileName = actualFileName.substring(0, actualFileName.lastIndexOf("."));
-            }
-        }
-
-        writer.setResource(new FileSystemResource("./target/test-outputs/partition/file/" + baseFileName + "_output.csv"));
+        writer.setResource(new FileSystemResource(outputFile));
 
         DelimitedLineAggregator<CustomerCredit> aggregator = new DelimitedLineAggregator<>();
         aggregator.setDelimiter(",");
@@ -160,7 +150,8 @@ public class PartitionFileJob {
                     }
                 }
                 if (!executionContext.containsKey("outputFile")) {
-                    executionContext.putString("outputFile", "./target/test-outputs/partition/file/" + inputName + "_output.csv");
+                    String outputDir = stepExecution.getJobParameters().getString("outputDir");
+                    executionContext.putString("outputFile", Path.of(outputDir, inputName + "_output.csv").toString());
                 }
             }
         };
@@ -171,50 +162,21 @@ public class PartitionFileJob {
      */
     @Bean
     public MultiResourceItemReader<CustomerCredit> inputReader() throws IOException {
-        MultiResourceItemReader<CustomerCredit> reader = new MultiResourceItemReader<>();
-        reader.setResources(new PathMatchingResourcePatternResolver()
-                .getResources("classpath:META-INF/spring/delimited*.csv"));
-
-        FlatFileItemReader<CustomerCredit> delegate = new FlatFileItemReader<>();
-
-        DelimitedLineTokenizer tokenizer = new DelimitedLineTokenizer();
-        tokenizer.setDelimiter(",");
-        tokenizer.setNames("name", "credit");
-
-        BeanWrapperFieldSetMapper<CustomerCredit> mapper = new BeanWrapperFieldSetMapper<>();
-        mapper.setTargetType(CustomerCredit.class);
-
-        DefaultLineMapper<CustomerCredit> lineMapper = new DefaultLineMapper<>();
-        lineMapper.setLineTokenizer(tokenizer);
-        lineMapper.setFieldSetMapper(mapper);
-
-        delegate.setLineMapper(lineMapper);
-        reader.setDelegate(delegate);
-
-        // MultiResourceItemReader가 제대로 동작하도록 설정
-        reader.setStrict(false);
-
-        return reader;
+        return creditReader("classpath:META-INF/spring/delimited*.csv");
     }
 
-    /**
-     * 테스트에서 출력 파일을 읽기 위한 Reader
-     */
+    // Job 완료 후 현재 테스트의 출력 파일만 조회한다.
     @Bean
-    public MultiResourceItemReader<CustomerCredit> outputTestReader() {
-        MultiResourceItemReader<CustomerCredit> reader = new MultiResourceItemReader<>();
+    @Scope("prototype")
+    public MultiResourceItemReader<CustomerCredit> outputTestReader(Path outputDir) throws IOException {
+        return creditReader(outputDir.toUri() + "*_output.csv");
+    }
 
-        try {
-            // 파티션 작업으로 생성된 모든 출력 파일들을 읽음 (_output.csv 패턴)
-            reader.setResources(new PathMatchingResourcePatternResolver()
-                    .getResources("file:./target/test-outputs/partition/file/*_output.csv"));
-        } catch (IOException e) {
-            // 파일이 없는 경우 빈 배열 설정
-            reader.setResources(new Resource[0]);
-        }
+    private MultiResourceItemReader<CustomerCredit> creditReader(String pattern) throws IOException {
+        MultiResourceItemReader<CustomerCredit> reader = new MultiResourceItemReader<>();
+        reader.setResources(new PathMatchingResourcePatternResolver().getResources(pattern));
 
         FlatFileItemReader<CustomerCredit> delegate = new FlatFileItemReader<>();
-        delegate.setStrict(false); // 파일이 없어도 오류가 발생하지 않도록 설정
 
         DelimitedLineTokenizer tokenizer = new DelimitedLineTokenizer();
         tokenizer.setDelimiter(",");
@@ -230,9 +192,7 @@ public class PartitionFileJob {
         delegate.setLineMapper(lineMapper);
         reader.setDelegate(delegate);
 
-        // MultiResourceItemReader가 제대로 동작하도록 설정
-        reader.setStrict(false);
-
+        reader.setStrict(true);
         return reader;
     }
 
