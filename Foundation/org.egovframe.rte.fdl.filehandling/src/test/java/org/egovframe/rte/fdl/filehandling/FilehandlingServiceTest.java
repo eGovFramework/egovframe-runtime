@@ -14,6 +14,7 @@ import org.egovframe.rte.fdl.logging.util.EgovResourceReleaser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.test.context.ContextConfiguration;
@@ -22,8 +23,10 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import java.io.*;
 import java.net.URL;
 import java.nio.charset.Charset;
+import java.nio.charset.CharsetEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.List;
 
@@ -248,22 +251,19 @@ public class FilehandlingServiceTest {
     }
 
     /**
-     * 파일 읽기 테스트. 플랫폼 기본 문자셋으로 쓴 한글은 그대로 읽혀야 한다.
+     * 플랫폼 기본 문자셋으로 표현할 수 있는 문자열은 그대로 읽혀야 한다.
      */
     @Test
-    public void testReadFileKoreanWithDefaultCharset() throws IOException {
-        File file = new File(EgovFileUtil.getTmpDirectory() + "/read-default-korean.txt");
+    public void testReadFileWithDefaultCharset(@TempDir Path tempDir) throws IOException {
+        Charset charset = Charset.defaultCharset();
+        CharsetEncoder encoder = charset.newEncoder();
         String content = "행정안전부 표준프레임워크";
-
-        try {
-            Files.write(file.toPath(), content.getBytes(Charset.defaultCharset()));
-
-            assertEquals(content, EgovFileUtil.readFile(file));
-        } finally {
-            if (file.exists()) {
-                EgovFileUtil.delete(file);
-            }
+        if (!encoder.canEncode(content)) {
+            content = encoder.canEncode("café") ? "café" : "eGovFrame";
         }
+
+        Path file = Files.writeString(tempDir.resolve("default.txt"), content, charset);
+        assertEquals(content, EgovFileUtil.readFile(file.toFile()));
     }
 
     /**

@@ -46,7 +46,7 @@ class EgovHangulSearchUtilTest {
 
 	@Nested
 	@DisplayName("음절에서 초성을 뽑는다")
-	class 초성_추출 {
+	class ChosungExtraction {
 
 		@Test
 		@DisplayName("한글 음절을 초성으로 바꾼다")
@@ -94,7 +94,7 @@ class EgovHangulSearchUtilTest {
 
 	@Nested
 	@DisplayName("초성으로 검색한다")
-	class 초성_검색 {
+	class ChosungSearch {
 
 		@Test
 		@DisplayName("초성열의 이어진 부분이면 찾는다")
@@ -142,7 +142,7 @@ class EgovHangulSearchUtilTest {
 
 	@Nested
 	@DisplayName("음절 여부를 가린다")
-	class 음절_판정 {
+	class HangulSyllableDetection {
 
 		@Test
 		@DisplayName("완성형 음절만 참이다")
@@ -159,7 +159,7 @@ class EgovHangulSearchUtilTest {
 
 	@Nested
 	@DisplayName("실제 쓰임 — 목록 필터링")
-	class 목록_필터링 {
+	class ListFiltering {
 
 		private static final List<String> 기관목록 = List.of("행정안전부", "국세청", "조달청", "기획재정부", "고용노동부");
 

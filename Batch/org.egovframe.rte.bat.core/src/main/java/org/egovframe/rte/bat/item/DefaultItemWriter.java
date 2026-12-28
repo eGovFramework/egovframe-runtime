@@ -154,7 +154,7 @@ public class DefaultItemWriter<T> implements ItemStreamWriter<T> {
                     this.delimiter = jobParameters.getString(stepName + WRITER_DELIMITER_KEY);
                     if (this.resourceName == null || this.delimiter == null || this.names == null) {
                         throw new RuntimeException(stepName + "스텝의 Writer 설정에서 resourceName, delimiter, names는 필수입니다. 다음 처럼 설정하세요.\n"
-                                + stepName + WRITER_RESOURCE_NAME_KEY + "=file:./inputs/csvData.csv "
+                                + stepName + WRITER_RESOURCE_NAME_KEY + "=./target/test-outputs/csvOutput.csv "
                                 + stepName + WRITER_DELIMITER_KEY + "=, "
                                 + stepName + WRITER_FIELD_NAMES_KEY + "=name,age ");
                     }
