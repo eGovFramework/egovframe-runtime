@@ -47,12 +47,45 @@ class EgovMarkdownTextExtractorTest {
 	}
 
 	@Test
-	@DisplayName("링크·이미지 정규식은 적대 본문(대괄호·괄호 반복)에서도 선형이다(ReDoS, 2026-09-07 4차 점검)")
+	@DisplayName("대괄호와 괄호가 반복되는 본문에서도 제한 시간 안에 링크·이미지를 판정합니다")
 	void linkPatternsAreLinear(@TempDir Path dir) throws Exception {
 		Path file = dir.resolve("hostile.md");
 		String content = "[".repeat(100_000) + "\n" + "![a](" + "b".repeat(200_000) + "\n" + "[x](".repeat(50_000);
 		Files.writeString(file, content, StandardCharsets.UTF_8);
-		org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(3), () -> extractor.extract(file));
+		List<EgovExtractedDocument> documents = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+				java.time.Duration.ofSeconds(3), () -> extractor.extract(file));
+		assertEquals(false, documents.get(0).metadata().get(EgovDocumentMetadata.HAS_LINKS));
+		assertEquals(false, documents.get(0).metadata().get(EgovDocumentMetadata.HAS_IMAGES));
+	}
+
+	@Test
+	@DisplayName("링크와 이미지의 글자 수 한도에 보조 평면 문자도 한 글자로 반영합니다")
+	void linkLengthLimits(@TempDir Path dir) throws Exception {
+		Path file = dir.resolve("length.md");
+		String label = "가".repeat(511) + "𠀀";
+		String url = "a".repeat(2047) + "𠀀";
+		assertLinks(file, "![" + label + "](" + url + ")", true, true);
+		assertLinks(file, "![" + label + "x](url)", false, false);
+		assertLinks(file, "![text](" + url + "x)", false, false);
+	}
+
+	@Test
+	@DisplayName("같은 줄의 첫 닫는 구분자로 링크를 판정하고 이미지는 링크에도 포함합니다")
+	void linkDelimiters(@TempDir Path dir) throws Exception {
+		Path file = dir.resolve("links.md");
+		assertLinks(file, "[]()", true, false);
+		assertLinks(file, "![a[b](url) [다른 링크](x)", true, true);
+		assertLinks(file, "![a]b](url)", false, false);
+		assertLinks(file, "![a\nb](url) ![a](ur\nl)", false, false);
+		assertLinks(file, "![a](url) " + "b".repeat(2049) + ")", true, true);
+		assertLinks(file, "![" + "a".repeat(512) + "[x](url)", true, false);
+	}
+
+	private void assertLinks(Path file, String content, boolean links, boolean images) throws Exception {
+		Files.writeString(file, content, StandardCharsets.UTF_8);
+		EgovExtractedDocument document = extractor.extract(file).get(0);
+		assertEquals(links, document.metadata().get(EgovDocumentMetadata.HAS_LINKS));
+		assertEquals(images, document.metadata().get(EgovDocumentMetadata.HAS_IMAGES));
 	}
 
 	@Test
