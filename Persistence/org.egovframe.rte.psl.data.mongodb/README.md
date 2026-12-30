@@ -46,8 +46,8 @@ mvn clean package
 ## 테스트
 
 ```bash
-# 단위/통합 테스트 실행
-mvn test
+# 기본값은 생략입니다. 데이터가 변경되므로 일회용 MongoDB에서만 실행하세요.
+mvn -DskipExternalDbTests=false test
 ```
 
 ## 최소 설정 예시

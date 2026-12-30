@@ -65,6 +65,8 @@
 
         <!-- System Properties -->
         <java.version>17</java.version>
+        <!-- 외부 DB에 데이터를 쓰는 테스트는 격리된 환경에서만 실행 -->
+        <skipExternalDbTests>true</skipExternalDbTests>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <org.egovframe.rte.version>${project.version}</org.egovframe.rte.version>

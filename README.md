@@ -191,12 +191,21 @@ mvn clean install -pl AI/org.egovframe.rte.ai.core,AI/org.egovframe.rte.ai.langc
 ### 테스트 실행
 
 ```bash
-# 전체 테스트 실행
+# 외부 DB가 필요하지 않은 모듈의 테스트 실행
 mvn test
 
 # 특정 모듈 테스트 실행
 cd Foundation/org.egovframe.rte.fdl.cmmn
 mvn test
+```
+
+MongoDB(동기·리액티브), Cassandra·Redis(리액티브) 네 모듈은 기본 빌드에서 테스트를 건너뜁니다.
+테스트는 `localhost`의 데이터를 쓰고 삭제하므로 기존 DB가 아닌 [CI와 같은 일회용 DB](.github/workflows/persistence.yml)를 준비한 뒤 저장소 루트에서 실행하세요.
+
+```bash
+mvn -s .github/maven-settings.xml -DskipExternalDbTests=false \
+  -pl :egovframe-rte-psl-data-mongodb,:egovframe-rte-psl-reactive-mongodb,:egovframe-rte-psl-reactive-cassandra,:egovframe-rte-psl-reactive-redis \
+  -am verify
 ```
 
 ### Maven 저장소에 배포
