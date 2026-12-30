@@ -7,15 +7,15 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.egovframe.rte.fdl.excel.config.ExcelTestConfig;
-import org.egovframe.rte.fdl.filehandling.EgovFileUtil;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -33,7 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ContextConfiguration(classes = ExcelTestConfig.class)
 public class EgovExcelLoadThenWriteTest {
 
-    private final String fileLocation = "testdata";
+    @TempDir
+    Path tempDir;
 
     @Resource(name = "excelService")
     private EgovExcelService excelService;
@@ -43,10 +44,7 @@ public class EgovExcelLoadThenWriteTest {
      */
     @Test
     public void testLoadWorkbookThenWriteXssf() throws IOException {
-        String path = fileLocation + "/loadThenWrite.xlsx";
-        if (EgovFileUtil.isExistsFile(path)) {
-            EgovFileUtil.delete(new File(path));
-        }
+        String path = tempDir.resolve("loadThenWrite.xlsx").toString();
 
         XSSFWorkbook src = new XSSFWorkbook();
         Sheet sheet = src.createSheet("data");
@@ -67,10 +65,7 @@ public class EgovExcelLoadThenWriteTest {
      */
     @Test
     public void testLoadExcelTemplateThenWriteXssf() throws IOException {
-        String path = fileLocation + "/loadTemplateThenWrite.xlsx";
-        if (EgovFileUtil.isExistsFile(path)) {
-            EgovFileUtil.delete(new File(path));
-        }
+        String path = tempDir.resolve("loadTemplateThenWrite.xlsx").toString();
 
         XSSFWorkbook src = new XSSFWorkbook();
         src.createSheet("data").createRow(0).createCell(0).setCellValue("tmpl");
@@ -89,10 +84,7 @@ public class EgovExcelLoadThenWriteTest {
      */
     @Test
     public void testLoadWorkbookThenWriteHssf() throws IOException {
-        String path = fileLocation + "/loadThenWrite.xls";
-        if (EgovFileUtil.isExistsFile(path)) {
-            EgovFileUtil.delete(new File(path));
-        }
+        String path = tempDir.resolve("loadThenWrite.xls").toString();
 
         HSSFWorkbook src = new HSSFWorkbook();
         src.createSheet("data").createRow(0).createCell(0).setCellValue("hssf");
@@ -111,10 +103,7 @@ public class EgovExcelLoadThenWriteTest {
      */
     @Test
     public void testLoadExcelTemplateThenWriteHssf() throws IOException {
-        String path = fileLocation + "/loadTemplateThenWrite.xls";
-        if (EgovFileUtil.isExistsFile(path)) {
-            EgovFileUtil.delete(new File(path));
-        }
+        String path = tempDir.resolve("loadTemplateThenWrite.xls").toString();
 
         HSSFWorkbook src = new HSSFWorkbook();
         src.createSheet("data").createRow(0).createCell(0).setCellValue("hssftmpl");

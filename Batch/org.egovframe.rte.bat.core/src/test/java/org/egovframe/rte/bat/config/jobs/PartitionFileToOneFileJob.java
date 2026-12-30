@@ -32,6 +32,7 @@ import org.springframework.core.task.TaskExecutor;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.io.IOException;
+import java.nio.file.Path;
 
 /**
  * Partitioning 기능을 사용해 다수의 CSV 파일을 병렬 처리한 후, 하나의 단일 파일로 결과를 병합하는 작업
@@ -59,7 +60,7 @@ public class PartitionFileToOneFileJob {
         return new StepBuilder("step1", jobRepository)
                 .<CustomerCredit, CustomerCredit>chunk(3, transactionManager)
                 .reader(itemReader(null))
-                .writer(itemWriter(null))
+                .writer(itemWriter(null, null))
                 .build();
     }
 
@@ -110,8 +111,9 @@ public class PartitionFileToOneFileJob {
     @Bean
     @StepScope
     public FlatFileItemWriter<CustomerCredit> itemWriter(
-            @Value("#{stepExecutionContext['fileName']}") String fileName) {
-        FlatFileItemWriter writer = new FlatFileItemWriter();
+            @Value("#{stepExecutionContext['fileName']}") String fileName,
+            @Value("#{jobParameters['outputDir']}") String outputDir) {
+        FlatFileItemWriter<CustomerCredit> writer = new FlatFileItemWriter<>();
 
         // fileName에서 파일명 추출하여 유니크한 출력 파일명 생성
         String baseFileName = "partition";
@@ -124,7 +126,7 @@ public class PartitionFileToOneFileJob {
             }
         }
 
-        writer.setResource(new FileSystemResource("./target/test-outputs/partition/file/" + baseFileName + "_output.csv"));
+        writer.setResource(new FileSystemResource(Path.of(outputDir, baseFileName + "_output.csv")));
 
         DelimitedLineAggregator<CustomerCredit> aggregator = new DelimitedLineAggregator<>();
         aggregator.setDelimiter(",");
@@ -142,48 +144,21 @@ public class PartitionFileToOneFileJob {
      */
     @Bean
     public MultiResourceItemReader<CustomerCredit> inputReader() throws IOException {
-        MultiResourceItemReader<CustomerCredit> reader = new MultiResourceItemReader<>();
-        reader.setResources(new PathMatchingResourcePatternResolver()
-                .getResources("classpath:META-INF/spring/delimited*.csv"));
-
-        FlatFileItemReader<CustomerCredit> delegate = new FlatFileItemReader<>();
-
-        DelimitedLineTokenizer tokenizer = new DelimitedLineTokenizer();
-        tokenizer.setDelimiter(",");
-        tokenizer.setNames("name", "credit");
-
-        BeanWrapperFieldSetMapper<CustomerCredit> mapper = new BeanWrapperFieldSetMapper<>();
-        mapper.setTargetType(CustomerCredit.class);
-
-        DefaultLineMapper<CustomerCredit> lineMapper = new DefaultLineMapper<>();
-        lineMapper.setLineTokenizer(tokenizer);
-        lineMapper.setFieldSetMapper(mapper);
-
-        delegate.setLineMapper(lineMapper);
-        reader.setDelegate(delegate);
-        return reader;
+        return creditReader("classpath:META-INF/spring/delimited*.csv");
     }
 
-    /**
-     * 테스트에서 출력 파일을 읽기 위한 Reader.
-     * prototype이므로 getBean() 시점에 출력 경로를 다시 조회하여 Job 실행 후 생성된 파일을 읽는다.
-     */
+    // Job 완료 후 현재 테스트의 출력 파일만 조회한다.
     @Bean
-    @Scope(value = "prototype", proxyMode = ScopedProxyMode.NO)
-    public MultiResourceItemReader<CustomerCredit> outputTestReader() {
-        MultiResourceItemReader<CustomerCredit> reader = new MultiResourceItemReader<>();
+    @Scope("prototype")
+    public MultiResourceItemReader<CustomerCredit> outputTestReader(Path outputDir) throws IOException {
+        return creditReader(outputDir.toUri() + "*_output.csv");
+    }
 
-        try {
-            // 파티션 작업으로 생성된 모든 출력 파일들을 읽음 (_output.csv 패턴)
-            reader.setResources(new PathMatchingResourcePatternResolver()
-                    .getResources("file:./target/test-outputs/partition/file/*_output.csv"));
-        } catch (IOException e) {
-            // 파일이 없는 경우 빈 배열 설정
-            reader.setResources(new Resource[0]);
-        }
+    private MultiResourceItemReader<CustomerCredit> creditReader(String pattern) throws IOException {
+        MultiResourceItemReader<CustomerCredit> reader = new MultiResourceItemReader<>();
+        reader.setResources(new PathMatchingResourcePatternResolver().getResources(pattern));
 
         FlatFileItemReader<CustomerCredit> delegate = new FlatFileItemReader<>();
-        delegate.setStrict(false); // 파일이 없어도 오류가 발생하지 않도록 설정
 
         DelimitedLineTokenizer tokenizer = new DelimitedLineTokenizer();
         tokenizer.setDelimiter(",");
@@ -198,6 +173,7 @@ public class PartitionFileToOneFileJob {
 
         delegate.setLineMapper(lineMapper);
         reader.setDelegate(delegate);
+        reader.setStrict(true);
         return reader;
     }
 
