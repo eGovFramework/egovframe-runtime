@@ -1,0 +1,72 @@
+name: Persistence integration tests
+
+on:
+  workflow_dispatch:
+  push:
+    paths: &persistence-paths
+      - '.github/workflows/persistence.yml'
+      - '.github/maven-settings.xml'
+      - 'pom.xml'
+      - 'Foundation/org.egovframe.rte.fdl.cmmn/**'
+      - 'Foundation/org.egovframe.rte.fdl.logging/**'
+      - 'Persistence/org.egovframe.rte.psl.data.mongodb/**'
+      - 'Persistence/org.egovframe.rte.psl.reactive.mongodb/**'
+      - 'Persistence/org.egovframe.rte.psl.reactive.cassandra/**'
+      - 'Persistence/org.egovframe.rte.psl.reactive.redis/**'
+  pull_request:
+    branches: [main, contribution]
+    paths: *persistence-paths
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: MongoDB, Cassandra, Redis (JDK ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['17', '21', '25']
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['127.0.0.1:27017:27017']
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping: 1})'"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      cassandra:
+        image: cassandra:4.1
+        ports: ['127.0.0.1:9042:9042']
+        env:
+          MAX_HEAP_SIZE: 1G
+          HEAP_NEWSIZE: 256M
+        options: >-
+          --health-cmd "cqlsh -e 'DESCRIBE CLUSTER'"
+          --health-interval 10s --health-timeout 10s --health-retries 18
+      redis:
+        image: redis:7-alpine
+        ports: ['127.0.0.1:6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Prepare disposable databases for the sample repositories
+        run: |
+          docker exec "${{ job.services.mongo.id }}" mongosh com --quiet --eval \
+            'db.createUser({user: "com", pwd: "com01", roles: ["readWrite"]})'
+          docker exec "${{ job.services.cassandra.id }}" cqlsh -e "
+            CREATE KEYSPACE com WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 1};
+            CREATE TABLE com.sample (id text, sample_id text, name text, description text,
+              use_yn text, reg_user text, PRIMARY KEY (id, sample_id));"
+          docker exec "${{ job.services.redis.id }}" redis-cli -e CONFIG SET requirepass redis001
+      - name: Verify persistence modules with external DB tests enabled
+        run: >-
+          mvn -B -ntp -s .github/maven-settings.xml -DskipExternalDbTests=false
+          -pl :egovframe-rte-psl-data-mongodb,:egovframe-rte-psl-reactive-mongodb,:egovframe-rte-psl-reactive-cassandra,:egovframe-rte-psl-reactive-redis
+          -am verify
