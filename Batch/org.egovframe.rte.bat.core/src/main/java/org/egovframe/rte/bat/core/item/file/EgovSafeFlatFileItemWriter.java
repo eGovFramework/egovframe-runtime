@@ -83,6 +83,7 @@ public class EgovSafeFlatFileItemWriter<T> extends FlatFileItemWriter<T> impleme
     private String encoding = StandardCharsets.UTF_8.name();
     private String lineSeparator = FlatFileItemWriter.DEFAULT_LINE_SEPARATOR;
     private long maxFileSizeBytes = 0L;
+    private boolean shouldDeleteIfEmpty = false;
 
     private File finalFile;
     private File tmpFile;
@@ -117,6 +118,12 @@ public class EgovSafeFlatFileItemWriter<T> extends FlatFileItemWriter<T> impleme
     public void setLineSeparator(String lineSeparator) {
         this.lineSeparator = lineSeparator;
         super.setLineSeparator(lineSeparator);
+    }
+
+    @Override
+    public void setShouldDeleteIfEmpty(boolean shouldDeleteIfEmpty) {
+        this.shouldDeleteIfEmpty = shouldDeleteIfEmpty;
+        super.setShouldDeleteIfEmpty(shouldDeleteIfEmpty);
     }
 
     /**
@@ -167,29 +174,42 @@ public class EgovSafeFlatFileItemWriter<T> extends FlatFileItemWriter<T> impleme
 
     @Override
     public ExitStatus afterStep(StepExecution stepExecution) {
-        close();
-        if (tmpFile == null) {
-            return stepExecution.getExitStatus();
+        ExitStatus exitStatus = stepExecution.getExitStatus();
+        try {
+            close();
+            // shouldDeleteIfEmpty 이고 0건이면 close() 가 임시 파일을 지우므로 옮길 파일이 없다
+            boolean emptyOutputDeleted = shouldDeleteIfEmpty && tmpFile != null && !tmpFile.exists();
+            if (tmpFile != null && !emptyOutputDeleted && stepExecution.getStatus() == BatchStatus.COMPLETED) {
+                commit();
+            }
+        } catch (RuntimeException ex) {
+            LOGGER.error("Failed to complete output file: {}", finalFile, ex);
+            stepExecution.addFailureException(ex);
+            if (stepExecution.getStatus() == BatchStatus.COMPLETED) {
+                // afterStep 에서 던진 예외는 로그만 남고 Step 은 COMPLETED 로 끝나므로 상태를 직접 바꾼다
+                stepExecution.setStatus(BatchStatus.FAILED);
+                exitStatus = ExitStatus.FAILED.addExitDescription(ex);
+            }
         }
-        if (stepExecution.getStatus() == BatchStatus.COMPLETED) {
+        if (tmpFile != null && stepExecution.getStatus() != BatchStatus.COMPLETED && tmpFile.exists() && tmpFile.delete()) {
+            LOGGER.warn("Batch step not completed (status={}); incomplete output removed: {}",
+                    stepExecution.getStatus(), tmpFile);
+        }
+        return exitStatus;
+    }
+
+    private void commit() {
+        try {
             try {
-                try {
-                    Files.move(tmpFile.toPath(), finalFile.toPath(),
-                            StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (IOException atomicUnsupported) {
-                    Files.move(tmpFile.toPath(), finalFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                }
-                LOGGER.info("Batch output committed: {} -> {}", tmpFile.getName(), finalFile);
-            } catch (IOException ex) {
-                throw new ItemStreamException("Failed to commit output file: " + finalFile, ex);
+                Files.move(tmpFile.toPath(), finalFile.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException atomicUnsupported) {
+                Files.move(tmpFile.toPath(), finalFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
-        } else {
-            if (tmpFile.exists() && tmpFile.delete()) {
-                LOGGER.warn("Batch step not completed (status={}); incomplete output removed: {}",
-                        stepExecution.getStatus(), tmpFile);
-            }
+            LOGGER.info("Batch output committed: {} -> {}", tmpFile.getName(), finalFile);
+        } catch (IOException ex) {
+            throw new ItemStreamException("Failed to commit output file: " + finalFile, ex);
         }
-        return stepExecution.getExitStatus();
     }
 
     private long estimateChunkBytes(Chunk<? extends T> items) throws IOException {
