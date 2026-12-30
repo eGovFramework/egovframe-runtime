@@ -3,6 +3,11 @@ name: CI
 
 on:
   workflow_dispatch:
+    inputs:
+      macos_intel:
+        description: 'macOS arm64 러너가 부족할 때 표준 Intel 러너 사용'
+        type: boolean
+        default: false
   push:
     branches: [contribution]
   pull_request:
@@ -24,7 +29,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: &platforms
+          - ubuntu-latest
+          - ${{ inputs.macos_intel && 'macos-26-intel' || 'macos-latest' }}
+          - windows-latest
         java: ['17', '21', '25']
         distribution: [zulu, temurin, liberica, corretto, semeru]
     defaults:
@@ -97,6 +105,7 @@ jobs:
                 lines.push('', '모든 조합 성공.');
               } else {
                 lines.push('', '### 전체 성공 미확인', ...details);
+                core.setFailed(`${MATRIX_NAME}: ${counts.get('success') ?? 0}/${total || '?'} 조합 성공`);
               }
             }
             const body = lines.join('\n');
@@ -120,7 +129,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: *platforms
         java: ['17', '21', '25']
     defaults:
       run:
