@@ -2,7 +2,7 @@ name: "CodeQL - 행안부 49종 보안약점 분석"
 
 on:
   push:
-    branches: [ "main", "develop" ]
+    branches: [ "main", "codeql" ]
   pull_request:
     branches: [ "main" ]
   schedule:
