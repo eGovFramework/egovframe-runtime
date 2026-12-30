@@ -29,6 +29,51 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
+      # [추가] 전자정부 표준프레임워크 원격 저장소(maven.egovframe.go.kr) 설정 생성
+      - name: Configure eGovFrame Maven Repository
+        run: |
+          mkdir -p ~/.m2
+          cat << 'EOF' > ~/.m2/settings.xml
+          <settings xmlns="http://apache.org"
+                    xmlns:xsi="http://w3.org"
+                    xsi:schemaLocation="http://apache.org https://apache.org">
+            <profiles>
+              <profile>
+                <id>egovframe</id>
+                <repositories>
+                  <repository>
+                    <id>central</id>
+                    <url>https://repo.maven.apache.org/maven2</url>
+                  </repository>
+                  <repository>
+                    <id>egovframe</id>
+                    <url>https://maven.egovframe.go.kr/maven/</url>
+                    <releases>
+                      <enabled>true</enabled>
+                    </releases>
+                    <snapshots>
+                      <enabled>false</enabled>
+                    </snapshots>
+                  </repository>
+                </repositories>
+                <pluginRepositories>
+                  <pluginRepository>
+                    <id>central</id>
+                    <url>https://repo.maven.apache.org/maven2</url>
+                  </pluginRepository>
+                  <pluginRepository>
+                    <id>egovframe</id>
+                    <url>https://maven.egovframe.go.kr/maven/</url>
+                  </pluginRepository>
+                </pluginRepositories>
+              </profile>
+            </profiles>
+            <activeProfiles>
+              <activeProfile>egovframe</activeProfile>
+            </activeProfiles>
+          </settings>
+          EOF
+
       # 1. 행안부 49종 CWE 필터 파일 적용
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
