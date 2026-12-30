@@ -1,0 +1,91 @@
+name: "MOIS 49 Security Weaknesses Filter"
+
+# 1. 기본 + 확장 보안 쿼리 스위트 로드
+queries:
+  - uses: security-extended
+
+# 2. 행안부 49종 매핑 CWE만 포함하고 나머지 룰은 제외
+query-filters:
+  # 먼저 모든 쿼리를 제외 처리
+  - exclude: {}
+
+  # 행안부 49종에 해당하는 CWE 태그만 다시 포함(include)
+  - include:
+      tags contain:
+        # [1. 입력데이터 검증 및 표현]
+        - "external/cwe/cwe-089" # SQL 삽입
+        - "external/cwe/cwe-079" # 크로스사이트 스크립트 (XSS)
+        - "external/cwe/cwe-078" # 운영체제 명령어 삽입
+        - "external/cwe/cwe-022" # 경로 조작 및 자원 삽입
+        - "external/cwe/cwe-073" # 경로 조작 및 자원 삽입 (파일명/경로 외부 제어)
+        - "external/cwe/cwe-099" # 경로 조작 및 자원 삽입 (리소스 식별자 삽입)
+        - "external/cwe/cwe-434" # 위험한 형식 파일 업로드
+        - "external/cwe/cwe-601" # 신뢰되지 않는 URL 주소로 자동접속 연결
+        - "external/cwe/cwe-091" # XQuery/XML 삽입
+        - "external/cwe/cwe-643" # XPath 삽입
+        - "external/cwe/cwe-090" # LDAP 삽입
+        - "external/cwe/cwe-352" # 크로스사이트 요청 위조 (CSRF)
+        - "external/cwe/cwe-918" # 서버사이드 요청 위조 (SSRF)
+        - "external/cwe/cwe-113" # HTTP 응답분할
+        - "external/cwe/cwe-190" # 정수형 오버플로우
+        - "external/cwe/cwe-134" # 보안기능 결정에 사용되는 부적절한 인가 / 포맷 스트링
+        - "external/cwe/cwe-611" # XML 외부개체 참조 (XXE)
+        - "external/cwe/cwe-502" # 신뢰할 수 없는 데이터의 역직렬화
+
+        # [2. 보안기능]
+        - "external/cwe/cwe-306" # 적절한 인증 없는 중요기능 허용
+        - "external/cwe/cwe-285" # 부적절한 인가
+        - "external/cwe/cwe-862" # 인가 누락
+        - "external/cwe/cwe-863" # 잘못된 인가
+        - "external/cwe/cwe-327" # 취약한 암호화 알고리즘 사용
+        - "external/cwe/cwe-328" # 취약한 해시 함수 사용
+        - "external/cwe/cwe-798" # 하드코드된 중요정보 (계정/비밀번호)
+        - "external/cwe/cwe-259" # 하드코드된 비밀번호
+        - "external/cwe/cwe-321" # 하드코드된 암호화 키
+        - "external/cwe/cwe-326" # 충분하지 않은 키 길이 사용
+        - "external/cwe/cwe-330" # 적절하지 않은 난수 값 사용
+        - "external/cwe/cwe-521" # 취약한 비밀번호 허용
+        - "external/cwe/cwe-307" # 부적절한 전자서명 / 반복된 인증 시도 제한 부재
+        - "external/cwe/cwe-347" # 전자서명 검증 부적절
+        - "external/cwe/cwe-295" # 부적절한 인증서 유효성 검증
+        - "external/cwe/cwe-384" # 세션 고정
+        - "external/cwe/cwe-613" # 불충분한 세션 만료
+        - "external/cwe/cwe-494" # 무결성 검사 없는 코드 다운로드
+
+        # [3. 시간 및 상태]
+        - "external/cwe/cwe-362" # 경쟁조건: 검사 시점과 사용 시점 (TOCTOU)
+        - "external/cwe/cwe-367" # TOCTOU
+        - "external/cwe/cwe-674" # 종료되지 않는 반복문 또는 재귀함수
+        - "external/cwe/cwe-835" # 무한 루프
+
+        # [4. 에러처리]
+        - "external/cwe/cwe-209" # 오류 메시지를 통한 정보노출
+        - "external/cwe/cwe-390" # 오류 상황 대응 부재
+        - "external/cwe/cwe-396" # 부적절한 예외 처리
+        - "external/cwe/cwe-397" # 광범위한 예외 던지기
+
+        # [5. 코드오류]
+        - "external/cwe/cwe-476" # Null Pointer 역참조
+        - "external/cwe/cwe-404" # 부적절한 자원 해제
+        - "external/cwe/cwe-772" # 자원 해제 누락
+        - "external/cwe/cwe-415" # 해제된 자원 사용 (Double Free)
+        - "external/cwe/cwe-416" # 해제된 자원 사용 (Use After Free)
+        - "external/cwe/cwe-561" # 제거되지 않고 남은 디버그 코드 / Dead code
+
+        # [6. 캡슐화]
+        - "external/cwe/cwe-495" # Public 메소드로부터 반환된 Private 배열
+        - "external/cwe/cwe-496" # Private 배열에 Public 데이터 할당
+        - "external/cwe/cwe-489" # 제거되지 않고 남은 디버그 코드
+        - "external/cwe/cwe-501" # 신뢰할 수 없는 데이터와 신뢰할 수 있는 데이터의 분리 위반
+        - "external/cwe/cwe-488" # 데이터 멤버의 부적절한 노출 (세션 간 데이터 공유)
+
+        # [7. API 오용]
+        - "external/cwe/cwe-242" # 보안에 취약한 API 사용
+        - "external/cwe/cwe-477" # Deprecated API 사용
+        - "external/cwe/cwe-227" # DNS lookup에 의존한 보안결정
+        - "external/cwe/cwe-247" # DNS lookup에 의존한 보안결정
+
+# 분석에서 제외할 경로 (테스트 코드 및 빌드 산출물 제외)
+paths-ignore:
+  - "**/src/test/**"
+  - "**/target/**"

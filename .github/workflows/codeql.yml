@@ -1,0 +1,101 @@
+name: "CodeQL - 행안부 49종 보안약점 분석"
+
+on:
+  push:
+    branches: [ "main", "develop" ]
+  pull_request:
+    branches: [ "main" ]
+  schedule:
+    - cron: '0 2 * * 1'
+
+jobs:
+  analyze:
+    name: Analyze (Java Multi-Module)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 프로젝트의 pom.xml JDK 버전에 맞게 수정 (예: 11, 17, 21)
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      # 1. 행안부 49종 CWE 필터 파일 적용
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: java-kotlin
+          config-file: ./.github/codeql/codeql-config.yml
+
+      # 2. 멀티모듈 전체 빌드 (모듈 간 의존성 해결을 위해 package -DskipTests 권장)
+      - name: Build Multi-Module Maven Project
+        run: mvn clean package -DskipTests
+
+      # 3. 분석 실행 및 SARIF 저장
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:java-kotlin"
+          output: ../results
+
+      # 4. Actions Summary에 CWE 포함 통계 리포트 출력
+      - name: Generate MOIS 49 Summary Report
+        if: always()
+        run: |
+          SARIF_FILE=$(find ../results -name "*.sarif" | head -n 1)
+          echo "## 🛡️ 행안부 49종 기준 CodeQL 보안약점 통계" >> $GITHUB_STEP_SUMMARY
+          if [ -f "$SARIF_FILE" ]; then
+            python3 - << 'EOF' >> $GITHUB_STEP_SUMMARY
+          import json, glob
+          from collections import Counter
+
+          files = glob.glob("../results/*.sarif")
+          with open(files[0], encoding="utf-8") as f:
+              data = json.load(f)
+
+          runs = data.get("runs", [])
+          results = runs[0].get("results", []) if runs else []
+          rules = {r["id"]: r for r in runs[0].get("tool", {}).get("driver", {}).get("rules", [])} if runs else {}
+
+          print(f"- **총 탐지 건수 (행안부 49종 필터 적용)**: **{len(results)}건**\n")
+
+          if results:
+              sev_counter = Counter()
+              rule_counter = Counter()
+              for res in results:
+                  rule_id = res.get("ruleId", "unknown")
+                  rule_meta = rules.get(rule_id, {})
+                  props = rule_meta.get("properties", {})
+                  sev = props.get("problem.severity", res.get("level", "warning"))
+                  sev_counter[sev] += 1
+                  rule_counter[rule_id] += 1
+
+              print("### 1. 심각도별 요약")
+              print("| 심각도 | 건수 |")
+              print("| :--- | :---: |")
+              for k, v in sev_counter.most_common():
+                  print(f"| {k} | {v} |")
+
+              print("\n### 2. 탐지된 보안약점 상세 (CWE 매핑)")
+              print("| CWE | CodeQL Rule ID | 설명 | 탐지 건수 |")
+              print("| :--- | :--- | :--- | :---: |")
+              for rid, cnt in rule_counter.most_common():
+                  meta = rules.get(rid, {})
+                  desc = meta.get("shortDescription", {}).get("text", "-")
+                  tags = meta.get("properties", {}).get("tags", [])
+                  cwes = sorted([t.replace("external/cwe/", "").upper() for t in tags if t.startswith("external/cwe/")])
+                  cwe_str = ", ".join(cwes) if cwes else "-"
+                  print(f"| **{cwe_str}** | `{rid}` | {desc} | {cnt} |")
+          else:
+              print("✅ 행안부 49종 기준 탐지된 보안약점이 없습니다.")
+          EOF
+          fi
