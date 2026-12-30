@@ -28,6 +28,7 @@ import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.sql.DataSource;
+import java.nio.charset.StandardCharsets;
 
 /**
  * ItemReaderAdapter 및 PropertyExtractingDelegatingItemWriter를 사용해 외부 Bean(PersonService)의 메서드를 호출
@@ -39,6 +40,7 @@ public class DelegatingJob {
     public DataSource dataSource() {
         return new EmbeddedDatabaseBuilder()
                 .setType(EmbeddedDatabaseType.HSQL)
+                .setScriptEncoding(StandardCharsets.UTF_8.name())
                 .addScript("classpath:META-INF/testdata/testdb.sql")
                 .generateUniqueName(true)
                 .build();

@@ -1,14 +1,23 @@
-# contribution → package(3×2×5=30) → package 실패 보고 → test(3×2=6) → test 실패 보고 → CodeQL
+# package(3×3×5=45) → package 실패 보고 → test(3×3=9) → test 실패 보고 → CodeQL
 name: CI
 
 on:
+  workflow_dispatch:
+    inputs:
+      macos_intel:
+        description: 'macOS arm64 러너가 부족할 때 표준 Intel 러너 사용'
+        type: boolean
+        default: false
   push:
     branches: [contribution]
   pull_request:
     branches: [contribution]
 
 env:
-  MAVEN_CLI_OPTS: -B -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Seoul
+  # Maven 3.9 기본 재시도 대상(429, 503)에 공식 저장소의 게이트웨이 오류만 추가
+  MAVEN_CLI_OPTS: >-
+    -B -ntp -s .github/maven-settings.xml -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Seoul
+    -Daether.connector.http.retryHandler.serviceUnavailable.egovframe=429,502,503,504
   # CI에 외부/임베디드 스택이 없는 모듈 — 단위 테스트에서만 제외
   MAVEN_TEST_EXCLUDES: '!Persistence/org.egovframe.rte.psl.data.mongodb,!Persistence/org.egovframe.rte.psl.reactive.cassandra,!Persistence/org.egovframe.rte.psl.reactive.mongodb,!Persistence/org.egovframe.rte.psl.reactive.redis'
 
@@ -16,13 +25,18 @@ jobs:
   package:
     name: Package (${{ matrix.os }}, JDK ${{ matrix.java }}, ${{ matrix.distribution }})
     runs-on: ${{ matrix.os }}
+    outputs:
+      total: ${{ strategy.job-total }}
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        java: ['17', '21']
+        os: &platforms
+          - ubuntu-latest
+          - ${{ inputs.macos_intel && 'macos-26-intel' || 'macos-latest' }}
+          - windows-latest
+        java: ['17', '21', '25']
         distribution: [zulu, temurin, liberica, corretto, semeru]
     defaults:
       run:
@@ -46,58 +60,80 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read
-    steps:
+    env:
+      MATRIX_NAME: Package
+      EXPECTED: ${{ needs.package.outputs.total }}
+      REPORT: package-matrix-report
+    steps: &matrix-report
       - uses: actions/github-script@v8
         with:
           script: |
-            const fs = require('fs');
-            let body = '';
+            const { MATRIX_NAME, EXPECTED, REPORT } = process.env;
+            const total = Number(EXPECTED);
+            const lines = [`## ${MATRIX_NAME} matrix 결과`, ''];
+            let jobs;
             try {
-              const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
+              jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                ...context.repo,
                 run_id: context.runId,
+                filter: 'latest',
                 per_page: 100,
               });
-              const pkg = jobs.filter(j => j.name.startsWith('Package ('));
-              const failed = pkg.filter(j => j.conclusion === 'failure');
-              const lines = [
-                '## Package matrix 결과',
-                '',
-                `- 조합 수: ${pkg.length}`,
-                `- 성공: ${pkg.filter(j => j.conclusion === 'success').length}`,
-                `- 실패: ${failed.length}`,
-                '',
-              ];
-              if (failed.length) {
-                lines.push('### 실패한 조합');
-                failed.forEach(j => lines.push(`- **${j.name}**`));
-              } else {
-                lines.push('실패한 조합 없음.');
-              }
-              body = lines.join('\n');
-            } catch (e) {
-              body = `## Package matrix 보고\n\n보고 생성 오류: ${e.message}`;
+            } catch (error) {
+              lines.push(`결과 조회 실패: ${error.message}`);
+              core.setFailed(error.message);
             }
+
+            if (jobs) {
+              const results = new Map();
+              for (const job of jobs) {
+                if (job.name.startsWith(`${MATRIX_NAME} (`)) {
+                  results.set(job.name, job.conclusion ?? job.status);
+                }
+              }
+              const counts = new Map();
+              const details = [];
+              for (const [name, status] of results) {
+                counts.set(status, (counts.get(status) ?? 0) + 1);
+                if (status !== 'success') details.push(`- **${name}**: \`${status}\``);
+              }
+
+              lines.push(`- 예정: ${total || '확인 불가'}`, `- 조회: ${results.size}`,
+                `- 성공: ${counts.get('success') ?? 0}`, `- 실패: ${counts.get('failure') ?? 0}`);
+              for (const [status, count] of counts) {
+                if (status !== 'success' && status !== 'failure') lines.push(`- ${status}: ${count}`);
+              }
+              if (total > results.size) lines.push(`- 누락: ${total - results.size}`);
+              if (total > 0 && total === results.size && !details.length) {
+                lines.push('', '모든 조합 성공.');
+              } else {
+                lines.push('', '### 전체 성공 미확인', ...details);
+                core.setFailed(`${MATRIX_NAME}: ${counts.get('success') ?? 0}/${total || '?'} 조합 성공`);
+              }
+            }
+            const body = lines.join('\n');
             await core.summary.addRaw(body).write();
-            fs.writeFileSync('package-matrix-report.md', body);
+            require('fs').writeFileSync(`${REPORT}.md`, body);
       - uses: actions/upload-artifact@v6
+        if: always()
         with:
-          name: package-matrix-report
-          path: package-matrix-report.md
+          name: ${{ env.REPORT }}
+          path: ${{ env.REPORT }}.md
 
   test:
     name: Test (${{ matrix.os }}, JDK ${{ matrix.java }})
     needs: package-report
     if: always() && !cancelled()
     runs-on: ${{ matrix.os }}
+    outputs:
+      total: ${{ strategy.job-total }}
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        java: ['17', '21']
+        os: *platforms
+        java: ['17', '21', '25']
     defaults:
       run:
         shell: bash
@@ -128,45 +164,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read
-    steps:
-      - uses: actions/github-script@v8
-        with:
-          script: |
-            const fs = require('fs');
-            let body = '';
-            try {
-              const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                run_id: context.runId,
-                per_page: 100,
-              });
-              const t = jobs.filter(j => j.name.startsWith('Test ('));
-              const failed = t.filter(j => j.conclusion === 'failure');
-              const lines = [
-                '## Test matrix 결과',
-                '',
-                `- 조합 수: ${t.length}`,
-                `- 성공: ${t.filter(j => j.conclusion === 'success').length}`,
-                `- 실패: ${failed.length}`,
-                '',
-              ];
-              if (failed.length) {
-                lines.push('### 실패한 조합');
-                failed.forEach(j => lines.push(`- **${j.name}**`));
-              } else {
-                lines.push('실패한 조합 없음.');
-              }
-              body = lines.join('\n');
-            } catch (e) {
-              body = `## Test matrix 보고\n\n보고 생성 오류: ${e.message}`;
-            }
-            await core.summary.addRaw(body).write();
-            fs.writeFileSync('test-matrix-report.md', body);
-      - uses: actions/upload-artifact@v6
-        with:
-          name: test-matrix-report
-          path: test-matrix-report.md
+    env:
+      MATRIX_NAME: Test
+      EXPECTED: ${{ needs.test.outputs.total }}
+      REPORT: test-matrix-report
+    steps: *matrix-report
 
   codeql:
     needs: test-report
@@ -190,6 +192,6 @@ jobs:
         with:
           languages: java-kotlin
 
-      - run: mvn -B -Dmaven.test.skip=true compile
+      - run: mvn $MAVEN_CLI_OPTS -Dmaven.test.skip=true compile
 
       - uses: github/codeql-action/analyze@v4

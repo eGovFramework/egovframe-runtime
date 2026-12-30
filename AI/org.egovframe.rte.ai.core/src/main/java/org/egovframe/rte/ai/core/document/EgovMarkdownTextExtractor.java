@@ -48,10 +48,8 @@ public final class EgovMarkdownTextExtractor implements EgovTextExtractor {
 	public static final String ID_PREFIX = "md";
 
 	private static final Pattern HEADER = Pattern.compile("(?m)^#{1,6}\\s");
-	// 링크·이미지 판정(메타데이터용) 길이 제한 : 개행 불허, 텍스트 512자·URL 2,048자 이내
-	// (무제한 [^\]]* 는 '[' 10만 개 문서에서 2차 시간 폭발 — Find Security Bugs REDOS, 2026-09-07 보안 재점검)
-	private static final Pattern LINK = Pattern.compile("\\[[^\\]\\n]{0,512}+\\]\\([^)\\n]{0,2048}+\\)");
-	private static final Pattern IMAGE = Pattern.compile("!\\[[^\\]\\n]{0,512}+\\]\\([^)\\n]{0,2048}+\\)");
+	private static final int MAX_LABEL_LENGTH = 512;
+	private static final int MAX_URL_LENGTH = 2048;
 
 	@Override
 	public String type() {
@@ -80,9 +78,40 @@ public final class EgovMarkdownTextExtractor implements EgovTextExtractor {
 		Map<String, Object> metadata = EgovDocumentMetadata.base(TYPE, fileName, id, content.length());
 		metadata.put(EgovDocumentMetadata.HAS_HEADERS, HEADER.matcher(content).find());
 		metadata.put(EgovDocumentMetadata.HAS_CODE_BLOCKS, content.contains("```"));
-		metadata.put(EgovDocumentMetadata.HAS_LINKS, LINK.matcher(content).find());
-		metadata.put(EgovDocumentMetadata.HAS_IMAGES, IMAGE.matcher(content).find());
+		addLinkMetadata(content, metadata);
 		metadata.put(EgovDocumentMetadata.LINE_COUNT, content.split("\n", -1).length);
 		return List.of(new EgovExtractedDocument(id, content, metadata));
+	}
+
+	// 오른쪽에서 가장 가까운 ']'와 ')'만 사용해 각 '['에서 같은 구간을 다시 읽지 않습니다.
+	private static void addLinkMetadata(String content, Map<String, Object> metadata) {
+		boolean hasLink = false;
+		boolean hasImage = false;
+		int urlEnd = -1;
+		int labelEnd = -1;
+		// 기존 정규식과 같이 길이는 UTF-16 단위가 아니라 유니코드 코드 포인트로 셉니다.
+		int index = content.length();
+		for (int offset = 0; index > 0; offset++) {
+			int ch = content.codePointBefore(index);
+			index -= Character.charCount(ch);
+			if (ch == '\n') {
+				urlEnd = -1;
+				labelEnd = -1;
+			} else if (ch == ')') {
+				urlEnd = offset;
+			} else if (ch == ']') {
+				// URL이 유효하지 않아도 이 ']'를 넘어 다음 ']'까지 연결할 수 없습니다.
+				labelEnd = urlEnd >= 0 && content.startsWith("(", index + 1)
+						&& offset - urlEnd - 2 <= MAX_URL_LENGTH ? offset : -1;
+			} else if (ch == '[' && labelEnd >= 0 && offset - labelEnd - 1 <= MAX_LABEL_LENGTH) {
+				hasLink = true;
+				if (index > 0 && content.charAt(index - 1) == '!') {
+					hasImage = true;
+					break;
+				}
+			}
+		}
+		metadata.put(EgovDocumentMetadata.HAS_LINKS, hasLink);
+		metadata.put(EgovDocumentMetadata.HAS_IMAGES, hasImage);
 	}
 }

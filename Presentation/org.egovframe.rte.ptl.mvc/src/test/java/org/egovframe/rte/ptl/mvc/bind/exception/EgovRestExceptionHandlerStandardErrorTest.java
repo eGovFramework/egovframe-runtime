@@ -190,7 +190,9 @@ public class EgovRestExceptionHandlerStandardErrorTest {
 
     @Test
     public void 메서드_파라미터_검증_실패는_제약_위반과_같은_400_필드_오류다() throws Exception {
-        MockHttpServletResponse response = perform(egov, get("/sized").param("size", "500"));
+        // timestamp의 소수 초(최대 9자리)와 겹치지 않는 10자리 int 값으로 검증한다.
+        String rejectedSize = Integer.toString(Integer.MAX_VALUE);
+        MockHttpServletResponse response = perform(egov, get("/sized").param("size", rejectedSize));
         assertEquals(400, response.getStatus());
         JsonNode node = body(response);
         assertEquals("Validation Failed", node.path("title").asText());
@@ -198,7 +200,7 @@ public class EgovRestExceptionHandlerStandardErrorTest {
         assertEquals(1, errors.size(), errors.toString());
         assertEquals("size", errors.get(0).path("field").asText());
         assertFalse(errors.get(0).path("message").asText().isEmpty());
-        assertFalse(response.getContentAsString(StandardCharsets.UTF_8).contains("500"), "거부된 값은 싣지 않는다");
+        assertFalse(response.getContentAsString(StandardCharsets.UTF_8).contains(rejectedSize), "거부된 값은 싣지 않는다");
     }
 
     @Test
