@@ -28,7 +28,6 @@ import org.springframework.security.access.SecurityConfig;
 import org.springframework.security.web.util.matcher.RegexRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
-import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 
 import javax.sql.DataSource;
@@ -159,69 +158,37 @@ public class SecuredObjectDAO {
         }
     }
 
-    /** 리소스 유형에 대한 할당된 롤 정보를 가져온다. */
+    /** 같은 자원의 권한을 모으고 첫 번째 일치 규칙의 우선순위를 유지합니다. */
     public LinkedHashMap<Object, List<ConfigAttribute>> getRolesAndResources(String resourceType, String requestMatcherType) {
+        String sql = switch (resourceType) {
+            case "method" -> getSqlRolesAndMethod();
+            case "pointcut" -> getSqlRolesAndPointcut();
+            default -> getSqlRolesAndUrl();
+        };
+
+        // 같은 순위의 행이 섞여도 패턴별로 매처를 한 번만 만듭니다.
+        Map<String, List<ConfigAttribute>> roles = new LinkedHashMap<>();
+        namedParameterJdbcTemplate.query(sql, rs -> {
+            roles.computeIfAbsent(rs.getString(resourceType), key -> new ArrayList<>(1))
+                    .add(new SecurityConfig(rs.getString("authority")));
+        });
 
         LinkedHashMap<Object, List<ConfigAttribute>> resourcesMap = new LinkedHashMap<>();
-
-        String sqlRolesAndResources;
-        boolean isResourcesUrl = true;
-
-        if ("method".equals(resourceType)) {
-            sqlRolesAndResources = getSqlRolesAndMethod();
-            isResourcesUrl = false;
-        } else if ("pointcut".equals(resourceType)) {
-            sqlRolesAndResources = getSqlRolesAndPointcut();
-            isResourcesUrl = false;
+        if ("method".equals(resourceType) || "pointcut".equals(resourceType)) {
+            resourcesMap.putAll(roles);
         } else {
-            sqlRolesAndResources = getSqlRolesAndUrl();
-        }
-
-        List<Map<String, Object>> resultList = this.namedParameterJdbcTemplate.queryForList(sqlRolesAndResources, new HashMap<String, String>());
-
-        Iterator<Map<String, Object>> itr = resultList.iterator();
-        Map<String, Object> tempMap;
-        String preResource = null;
-        Object preKey = null;
-        String presentResourceStr;
-        Object presentResource;
-        while (itr.hasNext()) {
-            tempMap = itr.next();
-            presentResourceStr = (String) tempMap.get(resourceType);
-
-            // url 이면 RequestMatcher 를 key 로 사용
-            if (isResourcesUrl) {
-                if (requestMatcherType.equalsIgnoreCase("regex")) {
-                    presentResource = new SelfRegexRequestMatcher(presentResourceStr, null);
-                } else if (requestMatcherType.equalsIgnoreCase("ciRegex")) {
-                    presentResource = new SelfRegexRequestMatcher(presentResourceStr, null, true);
+            roles.forEach((pattern, authorities) -> {
+                RequestMatcher matcher;
+                if ("regex".equalsIgnoreCase(requestMatcherType)) {
+                    matcher = new SelfRegexRequestMatcher(pattern, null);
+                } else if ("ciRegex".equalsIgnoreCase(requestMatcherType)) {
+                    matcher = new SelfRegexRequestMatcher(pattern, null, true);
                 } else {
-                    presentResource = toAntMatcher(presentResourceStr);
+                    matcher = toAntMatcher(pattern);
                 }
-            } else {
-                presentResource = presentResourceStr;
-            }
-
-            List<ConfigAttribute> configList = new LinkedList<>();
-
-            // 같은 자원의 권한은 연속 조회 — 직전 자원과 같으면 권한 목록에 추가
-            if (!ObjectUtils.isEmpty(preResource) && presentResourceStr.equals(preResource)) {
-                List<ConfigAttribute> preAuthList = resourcesMap.get(preKey);
-                presentResource = preKey;
-                for (ConfigAttribute configAttribute : preAuthList) {
-                    SecurityConfig tempConfig = (SecurityConfig) configAttribute;
-                    configList.add(tempConfig);
-                }
-            }
-
-            configList.add(new SecurityConfig((String) tempMap.get("authority")));
-
-            resourcesMap.put(presentResource, configList);
-
-            preResource = presentResourceStr;
-            preKey = presentResource;
+                resourcesMap.put(matcher, authorities);
+            });
         }
-
         return resourcesMap;
     }
 

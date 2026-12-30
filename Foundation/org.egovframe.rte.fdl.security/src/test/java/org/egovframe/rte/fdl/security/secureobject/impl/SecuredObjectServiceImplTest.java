@@ -7,12 +7,15 @@ import org.egovframe.rte.fdl.security.config.EgovSecurityTestDatasource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.SecurityConfig;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import javax.sql.DataSource;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @ExtendWith(SpringExtension.class)
 // EgovSecurityServiceTest 와 동일 컨텍스트 조합 : 컨텍스트 캐시 공유
@@ -22,6 +25,29 @@ public class SecuredObjectServiceImplTest {
 
     @Autowired
     private DataSource dataSource;
+
+    @Test
+    void interleavedRowsKeepBothRolesAtTheFirstUrl() {
+        EgovSecurityConfig config = new EgovSecurityConfig();
+        SecuredObjectDAO dao = new SecuredObjectDAO(config);
+        dao.setDataSource(dataSource);
+        dao.setSqlRolesAndUrl("""
+                SELECT RTRIM(pattern) AS url, RTRIM(role_name) AS authority FROM (VALUES
+                    (1, '^/a$', 'ROLE_USER'),
+                    (2, '^/b$', 'ROLE_OTHER'),
+                    (3, '^/a$', 'ROLE_ADMIN')
+                ) AS policy(position_id, pattern, role_name) ORDER BY position_id
+                """);
+        SecuredObjectServiceImpl service = new SecuredObjectServiceImpl(config);
+        service.setSecuredObjectDAO(dao);
+
+        var rules = service.getRolesAndUrl();
+        var a = new SelfRegexRequestMatcher("^/a$", null);
+        var b = new SelfRegexRequestMatcher("^/b$", null);
+        assertEquals(List.of(a, b), List.copyOf(rules.keySet()));
+        assertEquals(List.of(new SecurityConfig("ROLE_USER"), new SecurityConfig("ROLE_ADMIN")), rules.get(a));
+        assertEquals(List.of(new SecurityConfig("ROLE_OTHER")), rules.get(b));
+    }
 
     @Test
     public void testGetRolesAndUrlWithDefaultRequestMatcherType() {
