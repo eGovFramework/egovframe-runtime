@@ -14,7 +14,10 @@ on:
     branches: [contribution]
 
 env:
-  MAVEN_CLI_OPTS: -B -s .github/maven-settings.xml -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Seoul
+  # Maven 3.9 기본 재시도 대상(429, 503)에 공식 저장소의 게이트웨이 오류만 추가
+  MAVEN_CLI_OPTS: >-
+    -B -ntp -s .github/maven-settings.xml -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Seoul
+    -Daether.connector.http.retryHandler.serviceUnavailable.egovframe=429,502,503,504
   # CI에 외부/임베디드 스택이 없는 모듈 — 단위 테스트에서만 제외
   MAVEN_TEST_EXCLUDES: '!Persistence/org.egovframe.rte.psl.data.mongodb,!Persistence/org.egovframe.rte.psl.reactive.cassandra,!Persistence/org.egovframe.rte.psl.reactive.mongodb,!Persistence/org.egovframe.rte.psl.reactive.redis'
 
