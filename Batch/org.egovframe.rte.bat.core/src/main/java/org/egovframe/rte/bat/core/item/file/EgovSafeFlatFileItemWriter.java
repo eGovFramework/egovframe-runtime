@@ -51,6 +51,10 @@ import java.nio.file.StandardCopyOption;
  * <b>주의:</b> 실패 시 임시 파일을 지우는 정책상 재시작 이어쓰기(saveState)와 함께 쓸 수 없어 saveState 는 false 로 고정된다
  * (실패하면 처음부터 다시 실행하는 전제).</p>
  *
+ * <p>완료되지 않은 Step 의 ExecutionContext 는 Step 시작 시점의 값으로 되돌리므로, 재시작하면 Reader 도 처음부터 다시 읽는다.
+ * 같은 Step 의 다른 writer 에도 이미 커밋한 항목이 다시 전달된다.
+ * 프로세스가 강제 종료되면 되돌리지 못하므로, 이 경우까지 대비하려면 Reader 의 saveState 를 false 로 둔다.</p>
+ *
  * <pre>
  * &lt;bean id="safeWriter" class="org.egovframe.rte.bat.core.item.file.EgovSafeFlatFileItemWriter" scope="step"&gt;
  *     &lt;property name="resource" value="file:/data/batch/out/daily.dat"/&gt;
@@ -87,6 +91,7 @@ public class EgovSafeFlatFileItemWriter<T> extends FlatFileItemWriter<T> impleme
 
     private File finalFile;
     private File tmpFile;
+    private ExecutionContext initialContext;
 
     public EgovSafeFlatFileItemWriter() {
         // 실패 시 임시 파일을 지우는 정책과 재시작 이어쓰기는 양립하지 않는다 — 전체 재실행 전제
@@ -173,6 +178,11 @@ public class EgovSafeFlatFileItemWriter<T> extends FlatFileItemWriter<T> impleme
     }
 
     @Override
+    public void beforeStep(StepExecution stepExecution) {
+        initialContext = new ExecutionContext(stepExecution.getExecutionContext());
+    }
+
+    @Override
     public ExitStatus afterStep(StepExecution stepExecution) {
         ExitStatus exitStatus = stepExecution.getExitStatus();
         try {
@@ -195,6 +205,11 @@ public class EgovSafeFlatFileItemWriter<T> extends FlatFileItemWriter<T> impleme
             LOGGER.warn("Batch step not completed (status={}); incomplete output removed: {}",
                     stepExecution.getStatus(), tmpFile);
         }
+        if (initialContext != null && stepExecution.getStatus() != BatchStatus.COMPLETED) {
+            // 임시 파일을 지웠으므로 Reader 가 저장한 위치도 되돌린다 (남겨 두면 재시작할 때 앞부분이 빠진다)
+            stepExecution.setExecutionContext(initialContext);
+        }
+        initialContext = null;
         return exitStatus;
     }
 

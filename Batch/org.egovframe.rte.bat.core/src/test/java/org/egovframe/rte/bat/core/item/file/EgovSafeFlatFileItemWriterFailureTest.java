@@ -17,9 +17,12 @@ import org.springframework.batch.core.repository.support.JobRepositoryFactoryBea
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.item.ItemReader;
 import org.springframework.batch.item.ItemStreamException;
+import org.springframework.batch.item.file.builder.FlatFileItemReaderBuilder;
+import org.springframework.batch.item.file.mapping.PassThroughLineMapper;
 import org.springframework.batch.item.file.transform.PassThroughLineAggregator;
 import org.springframework.batch.item.support.ListItemReader;
 import org.springframework.batch.repeat.RepeatStatus;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
@@ -28,6 +31,7 @@ import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -39,8 +43,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 산출 파일을 완성하지 못하면(최종 파일명으로 교체 실패, 푸터 쓰기 실패) Step 이 COMPLETED 가 아니라 FAILED 로 끝나는지
- * 실제 Job 으로 검증한다.
+ * 산출 파일을 완성하지 못하면(최종 파일명으로 교체 실패, 푸터 쓰기 실패) Step 이 COMPLETED 가 아니라 FAILED 로 끝나는지,
+ * 실패한 뒤 재시작하면 처음부터 다시 읽어 빠진 항목이 없는지 실제 Job 으로 검증한다.
  */
 class EgovSafeFlatFileItemWriterFailureTest {
 
@@ -177,6 +181,69 @@ class EgovSafeFlatFileItemWriterFailureTest {
         assertFalse(Files.exists(temporary));
     }
 
+    @Test
+    void readsFromTheBeginningWhenRestartedAfterTheOutputCannotBeMoved() throws Exception {
+        blockDestination();
+        assertEquals(BatchStatus.FAILED, run(writer(), rowsWithSavedPosition()).getStatus());
+
+        unblockDestination();
+
+        assertEquals(BatchStatus.COMPLETED, run(writer(), rowsWithSavedPosition()).getStatus());
+        assertEquals(List.of("NEW-1", "NEW-2", "NEW-3"), Files.readAllLines(destination));
+    }
+
+    @Test
+    void readsFromTheBeginningWhenRestartedAfterAnItemFails() throws Exception {
+        EgovSafeFlatFileItemWriter<String> writer = writer();
+        writer.setLineAggregator(item -> {
+            if ("NEW-3".equals(item)) {
+                throw new IllegalStateException("bad item");
+            }
+            return item;
+        });
+        // 청크 크기가 2 이므로 NEW-1, NEW-2 를 커밋한 뒤 실패한다
+        JobExecution failed = run(writer, rowsWithSavedPosition());
+        assertEquals(BatchStatus.FAILED, failed.getStatus());
+        assertEquals(1, onlyStep(failed).getCommitCount());
+
+        assertEquals(BatchStatus.COMPLETED, run(writer(), rowsWithSavedPosition()).getStatus());
+        assertEquals(List.of("NEW-1", "NEW-2", "NEW-3"), Files.readAllLines(destination));
+    }
+
+    @Test
+    void keepsTheContextValuesThatExistedBeforeTheStepStarted() throws Exception {
+        StepExecution stepExecution = new StepExecution("partition0", new JobExecution(1L));
+        stepExecution.getExecutionContext().putString("fileName", "part-0.dat");
+        EgovSafeFlatFileItemWriter<String> writer = writer();
+
+        writer.beforeStep(stepExecution);
+        writer.open(stepExecution.getExecutionContext());
+        stepExecution.getExecutionContext().putInt("reader.read.count", 2);
+        stepExecution.setStatus(BatchStatus.FAILED);
+        writer.afterStep(stepExecution);
+
+        assertEquals("part-0.dat", stepExecution.getExecutionContext().getString("fileName"));
+        assertFalse(stepExecution.getExecutionContext().containsKey("reader.read.count"));
+    }
+
+    /** 다른 리스너의 beforeStep 이 먼저 실패하면 이 writer 의 beforeStep 없이 afterStep 만 호출된다 */
+    @Test
+    void doesNotRestoreTheContextOfThePreviousStep() throws Exception {
+        EgovSafeFlatFileItemWriter<String> writer = writer();
+        StepExecution previous = new StepExecution("previous", new JobExecution(1L));
+        writer.beforeStep(previous);
+        writer.open(previous.getExecutionContext());
+        previous.setStatus(BatchStatus.COMPLETED);
+        writer.afterStep(previous);
+
+        StepExecution next = new StepExecution("next", new JobExecution(1L));
+        next.getExecutionContext().putString("owner", "next");
+        next.setStatus(BatchStatus.FAILED);
+        writer.afterStep(next);
+
+        assertEquals("next", next.getExecutionContext().getString("owner"));
+    }
+
     private void assertFailed(JobExecution jobExecution, String message) {
         StepExecution stepExecution = onlyStep(jobExecution);
         assertEquals(BatchStatus.FAILED, jobExecution.getStatus());
@@ -201,6 +268,15 @@ class EgovSafeFlatFileItemWriterFailureTest {
     private void unblockDestination() throws IOException {
         Files.delete(destination.resolve("child"));
         Files.delete(destination);
+    }
+
+    /** 읽은 위치를 ExecutionContext 에 저장하는 Reader (saveState 기본값 true) */
+    private ItemReader<String> rowsWithSavedPosition() {
+        return new FlatFileItemReaderBuilder<String>()
+                .name("rowsReader")
+                .resource(new ByteArrayResource("NEW-1\nNEW-2\nNEW-3\n".getBytes(StandardCharsets.UTF_8)))
+                .lineMapper(new PassThroughLineMapper())
+                .build();
     }
 
     private ItemReader<String> rows() {
