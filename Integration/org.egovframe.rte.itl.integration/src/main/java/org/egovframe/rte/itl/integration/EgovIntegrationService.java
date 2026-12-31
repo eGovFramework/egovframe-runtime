@@ -55,21 +55,21 @@ public interface EgovIntegrationService {
     long getDefaultTimeout();
 
     /**
-     * 동기 연계 서비스를 요청한다. timeout 값은 default 값을 사용한다.
+     * 기본 대기 시간으로 동기 연계 서비스를 요청합니다. 0이면 응답이 올 때까지 기다립니다.
      *
      * @param requestMessage 연계 요청 메시지
      * @return 연계 응답 메시지
-     * @throws IllegalArgumentException Argument <code>requestMessage</code> 값이 <code>null</code>인 경우
+     * @throws IllegalArgumentException 요청 메시지가 {@code null}이거나 기본 대기 시간이 음수인 경우
      */
     EgovIntegrationMessage sendSync(EgovIntegrationMessage requestMessage);
 
     /**
-     * 동기 연계 서비스를 요청한다.
+     * 동기 연계 서비스를 요청합니다. 대기 시간이 음수이면 메시지를 전송하지 않습니다.
      *
      * @param requestMessage 연계 요청 메시지
-     * @param timeout        동기 연계 수행을 기다릴 시간(millisecond)
+     * @param timeout        대기 시간(밀리초). 0이면 응답이 올 때까지 기다립니다.
      * @return 연계 응답 메시지
-     * @throws IllegalArgumentException Argument <code>requestMessage</code> 값이 <code>null</code>인 경우
+     * @throws IllegalArgumentException 요청 메시지가 {@code null}이거나 대기 시간이 음수인 경우
      */
     EgovIntegrationMessage sendSync(EgovIntegrationMessage requestMessage, long timeout);
 
