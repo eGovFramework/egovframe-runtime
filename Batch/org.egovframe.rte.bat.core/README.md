@@ -86,6 +86,10 @@ src/main/java/org/egovframe/rte/bat/
 - `EgovCommandLineRunner` — CLI 실행
 - `EgovSchedulerRunner`, `EgovSchedulerJCRunner` — 스케줄 연동
 
+### `core/operation`
+
+- `EgovJobExecutionPolicyLauncher` — 같은 Job 이름의 중복 실행 차단과 동시 실행 수 제한. 여러 서버가 같은 Job을 실행하거나 재시작할 수 있으면 `launchLock`에 `EgovJdbcResourceLock`을 지정
+
 ### `core/operation/lock`
 
 - `EgovJdbcResourceLock`, `EgovResourceLockStepListener`, `EgovResourceLockException` — 여러 서버가 공유하는 배치 자원의 DB 기반 배타 락
