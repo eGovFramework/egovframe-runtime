@@ -32,6 +32,7 @@ import java.util.UUID;
 /**
  * 요청 처리 구간 동안 traceId/spanId 를 MDC 에 설정한다.
  * Micrometer {@link Tracer} 빈이 있으면 그 값을, 없으면 요청 단위로 생성한 대체 ID 를 사용한다.
+ * 비동기 재디스패치에서도 같은 traceId 를 유지한다.
  *
  * @author 유지보수
  * @version 5.1
@@ -46,6 +47,8 @@ import java.util.UUID;
  */
 public class EgovTraceLoggingFilter extends OncePerRequestFilter {
 
+    private static final String GENERATED_TRACE_ID_ATTRIBUTE = EgovTraceLoggingFilter.class.getName() + ".GENERATED_TRACE_ID";
+
     private final ObjectProvider<Tracer> tracerProvider;
     private final String traceIdKey;
     private final String spanIdKey;
@@ -54,6 +57,11 @@ public class EgovTraceLoggingFilter extends OncePerRequestFilter {
         this.tracerProvider = tracerProvider;
         this.traceIdKey = traceIdKey;
         this.spanIdKey = spanIdKey;
+    }
+
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
     }
 
     @Override
@@ -73,7 +81,11 @@ public class EgovTraceLoggingFilter extends OncePerRequestFilter {
         }
 
         if (traceId == null || traceId.isBlank()) {
-            traceId = UUID.randomUUID().toString().replace("-", "");
+            traceId = (String) request.getAttribute(GENERATED_TRACE_ID_ATTRIBUTE);
+            if (traceId == null) {
+                traceId = UUID.randomUUID().toString().replace("-", "");
+                request.setAttribute(GENERATED_TRACE_ID_ATTRIBUTE, traceId);
+            }
         }
 
         MDC.put(traceIdKey, traceId);
