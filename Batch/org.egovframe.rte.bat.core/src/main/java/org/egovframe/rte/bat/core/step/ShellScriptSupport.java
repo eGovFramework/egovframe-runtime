@@ -17,15 +17,18 @@ package org.egovframe.rte.bat.core.step;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.util.ReflectionUtils;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -52,6 +55,9 @@ public class ShellScriptSupport {
      * null이면 제한 없음(기본값, 기존 동작과 동일 — 하위 호환).
      */
     private static volatile Set<String> allowedExecutables = null;
+
+    /** 명령 종료 후 남은 표준 오류 로그를 기다리는 최대 시간(ms). 백그라운드로 남은 하위 프로세스를 계속 기다리지 않는다. */
+    private static final long ERROR_LOG_WAIT_MILLIS = 1000L;
 
     /**
      * command로 신뢰할 수 없는 입력이 흘러들 가능성이 있는 배치 Job에서, 실행 가능한 프로그램을
@@ -104,6 +110,9 @@ public class ShellScriptSupport {
             process = runtime.exec(command);
         }
 
+        // 표준 오류를 읽지 않으면 파이프 버퍼가 찼을 때 명령이 멈추므로 표준 출력과 동시에 읽는다
+        Thread errorLogger = logErrorOutput(new BufferedReader(new InputStreamReader(process.getErrorStream(), encoding)));
+
         // 2026.02.28 KISA 보안취약점 조치
         try (InputStream is = process.getInputStream();
             InputStreamReader isr = new InputStreamReader(is, encoding);
@@ -117,10 +126,31 @@ public class ShellScriptSupport {
         int exitValue = -1;
         try {
             exitValue = process.waitFor();
+            errorLogger.join(ERROR_LOG_WAIT_MILLIS);
         } catch (InterruptedException e) {
             ReflectionUtils.handleReflectionException(e);
         }
         return exitValue;
+    }
+
+    private static Thread logErrorOutput(BufferedReader reader) {
+        Map<String, String> mdc = MDC.getCopyOfContextMap();
+        Thread thread = new Thread(() -> {
+            if (mdc != null) {
+                MDC.setContextMap(mdc);
+            }
+            try (reader) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    LOGGER.info("{}", line);
+                }
+            } catch (IOException e) {
+                LOGGER.debug("Stopped reading the error output of the command", e);
+            }
+        }, "shell-error-output");
+        thread.setDaemon(true);
+        thread.start();
+        return thread;
     }
 
     // Get the OS encoding
