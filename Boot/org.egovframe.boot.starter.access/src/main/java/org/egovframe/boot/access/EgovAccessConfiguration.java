@@ -24,7 +24,9 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Fallback;
 import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -82,7 +84,9 @@ public class EgovAccessConfiguration implements WebMvcConfigurer {
         }
     }
 
+    // 기존 DataSource 의 별칭 : Spring Boot 의 단일 DataSource 판정에서 제외
     @Bean
+    @Fallback
     public DataSourceFactoryBean accessDataSourceFactoryBean() {
         return new DataSourceFactoryBean(properties);
     }
@@ -98,6 +102,7 @@ public class EgovAccessConfiguration implements WebMvcConfigurer {
     }
 
     @Bean
+    @DependsOnDatabaseInitialization
     public EgovAccessDao egovAccessDao(DataSourceFactoryBean accessDataSourceFactoryBean,
                                        AuthorityUserFactoryBean authorityUserFactoryBean,
                                        RoleAndUrlFactoryBean roleAndUrlFactoryBean) {
