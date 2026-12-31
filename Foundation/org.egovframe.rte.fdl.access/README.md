@@ -200,6 +200,8 @@ request.getSession().setAttribute("accessUser", userId);
 - **적용 범위 조정**: `mappingPath`, `excludeList`로 “로그인 페이지/정적 리소스/홈” 등을 반드시 제외하세요.
 - **패턴 타입 선택**: `requestMatcherType=ant`를 쓰면 `/admin/**` 같은 Ant 패턴을 사용할 수 있습니다.
 - **권한 변경 반영**: `AuthorityResourceMetadata.reload()` 호출로 DB 변경을 런타임에 반영할 수 있습니다(호출 주체는 서비스에서 구현).
+  - Spring 트랜잭션 안에서 호출하면 커밋 후 DB에서 최종 권한을 다시 읽습니다. 커밋 전에는 기존 권한을 유지하고, 롤백하면 재적재하지 않습니다. 트랜잭션 밖에서는 호출 즉시 다시 읽습니다.
+  - 커밋 후 조회에 실패하면 기존 권한을 유지하고 오류를 로그에 남깁니다. 이 예외는 `reload()` 호출자에게 전달되지 않습니다.
 
 ---
 
