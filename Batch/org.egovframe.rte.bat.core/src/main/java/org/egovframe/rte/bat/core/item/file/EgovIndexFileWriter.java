@@ -236,10 +236,15 @@ public class EgovIndexFileWriter<T> implements ItemStreamWriter<T> {
             LOGGER.debug("### EgovIndexFileWriter configureWriterIndexResouce() Created directory : {}", resourceDirectory);
         }
 
+        // 확장자를 지정하면 파일명 규칙에 맞는 파일 중 확장자가 다른 파일은 순번에서 제외합니다.
+        String extension = indexResource.substring(indexResource.lastIndexOf(')') + 1);
+        Pattern indexFile = Pattern.compile(Pattern.quote(indexFileHeader) + "_\\d{" + INDEX_NUMBER_LENGTH + "}([a-zA-Z0-9_.]*)");
         // 지정 디렉토리에서 규격에 맞는 파일을 필터링해 파일 목록 추출
         File[] fileInfoList = dir.listFiles(new FilenameFilter() {
             public boolean accept(File dir, String name) {
-                return name.startsWith(indexFileHeader);
+                Matcher file = indexFile.matcher(name);
+                return name.startsWith(indexFileHeader)
+                        && (extension.isEmpty() || !file.matches() || extension.equals(file.group(1)));
             }
         });
 
