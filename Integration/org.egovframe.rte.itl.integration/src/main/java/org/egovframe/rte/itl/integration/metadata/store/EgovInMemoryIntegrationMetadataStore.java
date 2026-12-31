@@ -61,7 +61,9 @@ public class EgovInMemoryIntegrationMetadataStore implements OrganizationDefinit
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EgovInMemoryIntegrationMetadataStore.class);
 
-    private static final String KEY_SEPARATOR = " ";
+    private record SystemLookup(String organizationId, String systemId) {}
+    private record ServiceLookup(String systemKey, String serviceId) {}
+    private record QualifiedServiceLookup(String organizationId, String systemId, String serviceId) {}
 
     /** 불변 조회 인덱스 스냅숏 */
     private static final class Snapshot {
@@ -70,20 +72,20 @@ public class EgovInMemoryIntegrationMetadataStore implements OrganizationDefinit
 
         private final Map<String, OrganizationDefinition> organizationsById;
         private final Map<String, SystemDefinition> systemsByKey;
-        private final Map<String, SystemDefinition> systemsByOrgAndId;
+        private final Map<SystemLookup, SystemDefinition> systemsByOrgAndId;
         private final Map<String, ServiceDefinition> servicesByKey;
-        private final Map<String, ServiceDefinition> servicesBySystemKeyAndId;
-        private final Map<String, ServiceDefinition> servicesByOrgSystemService;
+        private final Map<ServiceLookup, ServiceDefinition> servicesBySystemKeyAndId;
+        private final Map<QualifiedServiceLookup, ServiceDefinition> servicesByOrgSystemService;
         private final Map<String, IntegrationDefinition> integrationsById;
         private final List<IntegrationDefinition> integrations;
         private final Map<String, RecordTypeDefinition> recordTypesById;
 
         private Snapshot(Map<String, OrganizationDefinition> organizationsById,
                 Map<String, SystemDefinition> systemsByKey,
-                Map<String, SystemDefinition> systemsByOrgAndId,
+                Map<SystemLookup, SystemDefinition> systemsByOrgAndId,
                 Map<String, ServiceDefinition> servicesByKey,
-                Map<String, ServiceDefinition> servicesBySystemKeyAndId,
-                Map<String, ServiceDefinition> servicesByOrgSystemService,
+                Map<ServiceLookup, ServiceDefinition> servicesBySystemKeyAndId,
+                Map<QualifiedServiceLookup, ServiceDefinition> servicesByOrgSystemService,
                 Map<String, IntegrationDefinition> integrationsById,
                 List<IntegrationDefinition> integrations,
                 Map<String, RecordTypeDefinition> recordTypesById) {
@@ -113,21 +115,21 @@ public class EgovInMemoryIntegrationMetadataStore implements OrganizationDefinit
             Collection<RecordTypeDefinition> recordTypes) {
         Map<String, OrganizationDefinition> organizationsById = new HashMap<>();
         Map<String, SystemDefinition> systemsByKey = new HashMap<>();
-        Map<String, SystemDefinition> systemsByOrgAndId = new HashMap<>();
+        Map<SystemLookup, SystemDefinition> systemsByOrgAndId = new HashMap<>();
         Map<String, ServiceDefinition> servicesByKey = new HashMap<>();
-        Map<String, ServiceDefinition> servicesBySystemKeyAndId = new HashMap<>();
-        Map<String, ServiceDefinition> servicesByOrgSystemService = new HashMap<>();
+        Map<ServiceLookup, ServiceDefinition> servicesBySystemKeyAndId = new HashMap<>();
+        Map<QualifiedServiceLookup, ServiceDefinition> servicesByOrgSystemService = new HashMap<>();
         if (organizations != null) {
             for (OrganizationDefinition organization : organizations) {
                 organizationsById.put(organization.getId(), organization);
                 for (SystemDefinition system : organization.getSystems().values()) {
                     systemsByKey.put(system.getKey(), system);
-                    systemsByOrgAndId.put(key(organization.getId(), system.getId()), system);
+                    systemsByOrgAndId.put(new SystemLookup(organization.getId(), system.getId()), system);
                     for (ServiceDefinition service : system.getServices().values()) {
                         servicesByKey.put(service.getKey(), service);
-                        servicesBySystemKeyAndId.put(key(system.getKey(), service.getId()), service);
+                        servicesBySystemKeyAndId.put(new ServiceLookup(system.getKey(), service.getId()), service);
                         servicesByOrgSystemService.put(
-                                key(organization.getId(), system.getId(), service.getId()), service);
+                                new QualifiedServiceLookup(organization.getId(), system.getId(), service.getId()), service);
                     }
                 }
             }
@@ -153,10 +155,6 @@ public class EgovInMemoryIntegrationMetadataStore implements OrganizationDefinit
                 organizationsById.size(), systemsByKey.size(), servicesByKey.size(), integrationList.size());
     }
 
-    private static String key(String... parts) {
-        return String.join(KEY_SEPARATOR, parts);
-    }
-
     @Override
     public OrganizationDefinition getOrganizationDefinition(String id) {
         return snapshot.organizationsById.get(id);
@@ -169,7 +167,7 @@ public class EgovInMemoryIntegrationMetadataStore implements OrganizationDefinit
 
     @Override
     public SystemDefinition getSystemDefinition(String organizationId, String systemId) {
-        return snapshot.systemsByOrgAndId.get(key(organizationId, systemId));
+        return snapshot.systemsByOrgAndId.get(new SystemLookup(organizationId, systemId));
     }
 
     @Override
@@ -179,12 +177,12 @@ public class EgovInMemoryIntegrationMetadataStore implements OrganizationDefinit
 
     @Override
     public ServiceDefinition getServiceDefinition(String systemKey, String serviceId) {
-        return snapshot.servicesBySystemKeyAndId.get(key(systemKey, serviceId));
+        return snapshot.servicesBySystemKeyAndId.get(new ServiceLookup(systemKey, serviceId));
     }
 
     @Override
     public ServiceDefinition getServiceDefinition(String organizationId, String systemId, String serviceId) {
-        return snapshot.servicesByOrgSystemService.get(key(organizationId, systemId, serviceId));
+        return snapshot.servicesByOrgSystemService.get(new QualifiedServiceLookup(organizationId, systemId, serviceId));
     }
 
     @Override

@@ -58,6 +58,36 @@ public class EgovInMemoryIntegrationMetadataStoreTest {
     }
 
     @Test
+    public void testCompositeLookupsKeepIdsDistinctAcrossReloads() {
+        OrganizationDefinition first = new OrganizationDefinition("A B", "기관 1");
+        OrganizationDefinition second = new OrganizationDefinition("A", "기관 2");
+        SystemDefinition left = new SystemDefinition("K L", first, "C", "시스템 1", true);
+        SystemDefinition right = new SystemDefinition("K", second, "B C", "시스템 2", true);
+        first.getSystems().put(left.getId(), left);
+        second.getSystems().put(right.getId(), right);
+        ServiceDefinition p = addService(left, "P", "D");
+        ServiceDefinition q = addService(right, "Q", "D");
+        ServiceDefinition r = addService(right, "R", "L D");
+
+        for (var order : List.of(List.of(first, second), List.of(second, first))) {
+            store.reload(order, null, null);
+            assertSame(left, store.getSystemDefinition("A B", "C"));
+            assertSame(right, store.getSystemDefinition("A", "B C"));
+            assertSame(p, store.getServiceDefinition("A B", "C", "D"));
+            assertSame(q, store.getServiceDefinition("A", "B C", "D"));
+            assertSame(p, store.getServiceDefinition("K L", "D"));
+            assertSame(r, store.getServiceDefinition("K", "L D"));
+        }
+    }
+
+    private static ServiceDefinition addService(SystemDefinition system, String key, String id) {
+        ServiceDefinition service = new ServiceDefinition(key, system, id, "조회",
+                "reqType", "resType", "provider", true, true);
+        system.getServices().put(id, service);
+        return service;
+    }
+
+    @Test
     public void testIntegrationLookupAndConsumerProviderFilters() {
         assertSame(integration, store.getIntegrationDefinition("INT-001"));
 
