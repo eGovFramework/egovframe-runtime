@@ -140,6 +140,52 @@ public class TypedMapTest {
     }
 
     @Test
+    public void testEntryUpdatesConvertMessageFieldsAndPreserveThePreviousValueOnFailure() {
+        var message = new TypedMessage(new RecordType("record", "record", Map.of("count", PrimitiveType.LONG)));
+        message.setBody(Map.of("count", 1));
+        var body = message.getBody();
+        var iterator = body.entrySet().iterator();
+        var entry = iterator.next();
+
+        assertEquals(1L, entry.setValue(2));
+        assertEquals(2L, body.get("count"));
+        assertThrows(UnassignableValueException.class, () -> entry.setValue("bad"));
+        assertEquals(2L, body.get("count"));
+
+        body.put("count", 3);
+        assertEquals(Map.entry("count", 3L), entry);
+        iterator.remove();
+        assertFalse(body.containsKey("count"));
+    }
+
+    @Test
+    public void testReplaceAllConvertsArrayFieldsAndRejectsInvalidElements() {
+        var map = new TypedMap(recordType, Map.of("stringArray", new String[]{"before"}));
+        map.replaceAll((key, value) -> new String[]{"after"});
+        var updated = assertInstanceOf(TypedList.class, map.get("stringArray"));
+        assertEquals("after", updated.get(0));
+
+        assertThrows(UnassignableValueException.class, () -> map.replaceAll((key, value) -> new Integer[]{1}));
+        assertSame(updated, map.get("stringArray"));
+    }
+
+    @Test
+    public void testEntryViewSupportsNullAndRemovalByValue() {
+        var map = new TypedMap(recordType, Map.of("booleanValue", true));
+        var entries = map.entrySet();
+        var entry = entries.stream().findFirst().orElseThrow();
+
+        assertThrows(UnassignableValueException.class, () -> entry.setValue("false"));
+        assertEquals(Boolean.TRUE, entry.setValue(null));
+        assertTrue(map.containsKey("booleanValue"));
+        assertNull(map.get("booleanValue"));
+        assertNull(entry.setValue(false));
+        assertFalse(entries.remove(Map.entry("booleanValue", true)));
+        assertTrue(entries.remove(Map.entry("booleanValue", false)));
+        assertTrue(map.isEmpty());
+    }
+
+    @Test
     public void testEquals() throws Exception {
         Map<String, Object> values = new HashMap<String, Object>();
         values.put("intValue", 1);

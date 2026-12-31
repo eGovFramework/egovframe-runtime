@@ -20,8 +20,10 @@ import org.egovframe.rte.itl.integration.type.RecordType;
 import org.egovframe.rte.itl.integration.type.Type;
 import org.egovframe.rte.itl.integration.type.UnassignableValueException;
 
+import java.util.AbstractSet;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 
@@ -54,6 +56,8 @@ public class TypedMap implements Map<String, Object> {
      * inner map
      */
     protected Map<String, Object> inner = new HashMap<String, Object>();
+
+    private Set<Entry<String, Object>> entries;
 
     /**
      * Argument <code>type</code>의 TypedMap instance를 생성한다.
@@ -161,8 +165,93 @@ public class TypedMap implements Map<String, Object> {
         return false;
     }
 
+    @Override
     public Set<Entry<String, Object>> entrySet() {
-        return inner.entrySet();
+        if (entries == null) {
+            entries = new TypedEntrySet();
+        }
+        return entries;
+    }
+
+    private final class TypedEntrySet extends AbstractSet<Entry<String, Object>> {
+        @Override
+        public int size() {
+            return inner.size();
+        }
+
+        @Override
+        public boolean contains(Object entry) {
+            return inner.entrySet().contains(entry);
+        }
+
+        @Override
+        public boolean remove(Object entry) {
+            return inner.entrySet().remove(entry);
+        }
+
+        @Override
+        public void clear() {
+            inner.clear();
+        }
+
+        @Override
+        public Iterator<Entry<String, Object>> iterator() {
+            var iterator = inner.entrySet().iterator();
+            return new Iterator<>() {
+                @Override
+                public boolean hasNext() {
+                    return iterator.hasNext();
+                }
+
+                @Override
+                public Entry<String, Object> next() {
+                    return new TypedEntry(iterator.next());
+                }
+
+                @Override
+                public void remove() {
+                    iterator.remove();
+                }
+            };
+        }
+    }
+
+    private final class TypedEntry implements Entry<String, Object> {
+        private final Entry<String, Object> entry;
+
+        private TypedEntry(Entry<String, Object> entry) {
+            this.entry = entry;
+        }
+
+        @Override
+        public String getKey() {
+            return entry.getKey();
+        }
+
+        @Override
+        public Object getValue() {
+            return entry.getValue();
+        }
+
+        @Override
+        public Object setValue(Object value) {
+            return entry.setValue(convertToTypedObject(getKey(), value));
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return entry.equals(other);
+        }
+
+        @Override
+        public int hashCode() {
+            return entry.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return entry.toString();
+        }
     }
 
     public Object get(Object arg0) {
