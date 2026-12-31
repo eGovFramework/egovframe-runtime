@@ -143,6 +143,10 @@ public abstract class AbstractService implements EgovIntegrationService {
             throw new IllegalArgumentException();
         }
 
+        if (timeout < 0) {
+            throw new IllegalArgumentException("timeout must not be negative");
+        }
+
         LOGGER.debug("### AbstractService sendAsync() Create MessageSender without Callback");
         MessageSender sender = new MessageSender(this, requestMessage, null);
 
