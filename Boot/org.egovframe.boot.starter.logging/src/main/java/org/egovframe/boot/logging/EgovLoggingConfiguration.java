@@ -46,6 +46,9 @@ import org.springframework.core.Ordered;
 @ConditionalOnProperty(prefix = "org.egovframe.logging", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class EgovLoggingConfiguration {
 
+    // Spring Boot 의 ServerHttpObservationFilter(HIGHEST_PRECEDENCE + 1) 안에서 실행해야 현재 Span 을 조회할 수 있음
+    private static final int TRACE_FILTER_ORDER = Ordered.HIGHEST_PRECEDENCE + 2;
+
     private final EgovLoggingProperties properties;
 
     public EgovLoggingConfiguration(EgovLoggingProperties properties) {
@@ -59,7 +62,7 @@ public class EgovLoggingConfiguration {
         EgovTraceLoggingFilter filter = new EgovTraceLoggingFilter(tracerProvider, trace.getTraceIdKey(), trace.getSpanIdKey());
 
         FilterRegistrationBean<EgovTraceLoggingFilter> registrationBean = new FilterRegistrationBean<>(filter);
-        registrationBean.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        registrationBean.setOrder(TRACE_FILTER_ORDER);
         return registrationBean;
     }
 
@@ -69,7 +72,7 @@ public class EgovLoggingConfiguration {
         EgovRequestLoggingFilter filter = new EgovRequestLoggingFilter(properties.getRequest().getExcludePatterns());
 
         FilterRegistrationBean<EgovRequestLoggingFilter> registrationBean = new FilterRegistrationBean<>(filter);
-        registrationBean.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+        registrationBean.setOrder(TRACE_FILTER_ORDER + 1);
         return registrationBean;
     }
 

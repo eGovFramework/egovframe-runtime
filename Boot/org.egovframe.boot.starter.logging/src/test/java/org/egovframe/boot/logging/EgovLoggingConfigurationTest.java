@@ -25,7 +25,7 @@ class EgovLoggingConfigurationTest {
             @SuppressWarnings("unchecked")
             FilterRegistrationBean<EgovRequestLoggingFilter> registration =
                     context.getBean("egovRequestLoggingFilter", FilterRegistrationBean.class);
-            assertThat(registration.getOrder()).isEqualTo(Ordered.HIGHEST_PRECEDENCE + 1);
+            assertThat(registration.getOrder()).isEqualTo(Ordered.HIGHEST_PRECEDENCE + 3);
         });
     }
 
@@ -38,7 +38,7 @@ class EgovLoggingConfigurationTest {
                     @SuppressWarnings("unchecked")
                     FilterRegistrationBean<EgovTraceLoggingFilter> registration =
                             context.getBean("egovTraceLoggingFilter", FilterRegistrationBean.class);
-                    assertThat(registration.getOrder()).isEqualTo(Ordered.HIGHEST_PRECEDENCE);
+                    assertThat(registration.getOrder()).isEqualTo(Ordered.HIGHEST_PRECEDENCE + 2);
                 });
     }
 
