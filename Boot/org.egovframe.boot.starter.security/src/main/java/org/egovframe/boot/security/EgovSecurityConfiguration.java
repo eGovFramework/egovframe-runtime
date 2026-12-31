@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -49,6 +50,7 @@ import org.springframework.security.crypto.password.NoOpPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -239,6 +241,24 @@ public class EgovSecurityConfiguration {
         UrlResourcesMapFactoryBean resultMap = map;
         EgovSecurityMetadataCache.setRequestMap(resultMap.getObject());
         return resultMap;
+    }
+
+    /** 애플리케이션이 직접 꺼내 호출하는 기존 방식을 위해 제공합니다. 폼 로그인은 보안 필터 체인의 formLogin이 처리합니다. */
+    @Bean
+    public UsernamePasswordAuthenticationFilter usernamePasswordAuthenticationFilter(AuthenticationManager authenticationManager) {
+        UsernamePasswordAuthenticationFilter filter = new UsernamePasswordAuthenticationFilter();
+        filter.setAuthenticationManager(authenticationManager);
+        return filter;
+    }
+
+    /** Spring Boot가 위 필터를 보안 필터 체인 밖에 자동 등록하지 않도록 합니다. */
+    @Bean
+    public FilterRegistrationBean<UsernamePasswordAuthenticationFilter> usernamePasswordAuthenticationFilterRegistration(
+            UsernamePasswordAuthenticationFilter usernamePasswordAuthenticationFilter) {
+        FilterRegistrationBean<UsernamePasswordAuthenticationFilter> registration =
+                new FilterRegistrationBean<>(usernamePasswordAuthenticationFilter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     @Bean

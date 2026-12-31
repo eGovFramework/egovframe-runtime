@@ -12,6 +12,7 @@ import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -36,6 +37,19 @@ class LoginProcessingUrlTest {
             assertNull(login(context, "/login"), "로그인 화면 주소에서는 인증을 처리하지 않아야 합니다.");
             assertEquals("/main", login(context, "/loginProcess"));
             assertReached(context, "/me");
+        }
+    }
+
+    /** 업그레이드 가이드처럼 애플리케이션이 필터 Bean을 꺼내 직접 호출하는 방식을 유지합니다. */
+    @Test
+    void filterBeanCanStillBeCalledDirectly() throws Exception {
+        try (ConfigurableApplicationContext context = start("/loginProcess")) {
+            MockHttpServletRequest request = request("POST", "/login");
+            request.setParameter("username", "member");
+            request.setParameter("password", "sample");
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            context.getBean(UsernamePasswordAuthenticationFilter.class).doFilter(request, response, new MockFilterChain());
+            assertEquals("/", response.getRedirectedUrl());
         }
     }
 

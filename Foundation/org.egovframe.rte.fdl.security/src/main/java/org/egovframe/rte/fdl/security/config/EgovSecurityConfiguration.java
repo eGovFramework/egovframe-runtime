@@ -52,6 +52,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.access.intercept.FilterSecurityInterceptor;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -330,6 +331,14 @@ public class EgovSecurityConfiguration {
         UrlResourcesMapFactoryBean resultMap = map;
         EgovSecurityMetadataCache.setRequestMap(resultMap.getObject());
         return resultMap;
+    }
+
+    /** 애플리케이션이 직접 꺼내 호출하는 기존 방식을 위해 제공합니다. 폼 로그인은 보안 필터 체인의 formLogin이 처리합니다. */
+    @Bean
+    public UsernamePasswordAuthenticationFilter usernamePasswordAuthenticationFilter(AuthenticationManager authenticationManager) {
+        UsernamePasswordAuthenticationFilter filter = new UsernamePasswordAuthenticationFilter();
+        filter.setAuthenticationManager(authenticationManager);
+        return filter;
     }
 
     @Bean
