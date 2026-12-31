@@ -16,6 +16,7 @@
 package org.egovframe.rte.bat.core.item.database.support;
 
 import org.egovframe.rte.bat.core.reflection.EgovReflectionSupport;
+import org.springframework.jdbc.core.StatementCreatorUtils;
 import org.springframework.util.ReflectionUtils;
 
 import java.lang.reflect.Method;
@@ -53,30 +54,33 @@ public class EgovMethodMapItemPreparedStatementSetter<T> extends EgovItemPrepare
     public void setValues(T item, PreparedStatement ps, String[] params, String[] sqlTypes, Map<String, Method> methodMap) throws SQLException {
         for (int i = 0; i < params.length; i++) {
             try {
+                Object value = reflector.invokeGettterMethod(item, params[i], methodMap);
                 if (sqlTypes[i].equals("String")) {
-                    ps.setString(i + 1, (String) reflector.invokeGettterMethod(item, params[i], methodMap));
+                    ps.setString(i + 1, (String) value);
                 } else if (sqlTypes[i].equals("int")) {
-                    ps.setInt(i + 1, (Integer) reflector.invokeGettterMethod(item, params[i], methodMap));
+                    ps.setInt(i + 1, (Integer) value);
                 } else if (sqlTypes[i].equals("double")) {
-                    ps.setDouble(i + 1, (Double) reflector.invokeGettterMethod(item, params[i], methodMap));
-                } else if (sqlTypes[i].equals("Date")) {
-                    ps.setDate(i + 1, (Date) reflector.invokeGettterMethod(item, params[i], methodMap));
+                    ps.setDouble(i + 1, (Double) value);
+                } else if (sqlTypes[i].equals("Date") && (value == null || value instanceof Date)) {
+                    ps.setDate(i + 1, (Date) value);
                 } else if (sqlTypes[i].equals("byte")) {
-                    ps.setByte(i + 1, (Byte) reflector.invokeGettterMethod(item, params[i], methodMap));
+                    ps.setByte(i + 1, (Byte) value);
                 } else if (sqlTypes[i].equals("short")) {
-                    ps.setShort(i + 1, (Short) reflector.invokeGettterMethod(item, params[i], methodMap));
+                    ps.setShort(i + 1, (Short) value);
                 } else if (sqlTypes[i].equals("boolean")) {
-                    ps.setBoolean(i + 1, (Boolean) reflector.invokeGettterMethod(item, params[i], methodMap));
+                    ps.setBoolean(i + 1, (Boolean) value);
                 } else if (sqlTypes[i].equals("long")) {
-                    ps.setLong(i + 1, (Long) reflector.invokeGettterMethod(item, params[i], methodMap));
-                } else if (sqlTypes[i].equals("float") || sqlTypes[i].equals("Float")) {
-                    ps.setFloat(i + 1, (Float) reflector.invokeGettterMethod(item, params[i], methodMap));
+                    ps.setLong(i + 1, (Long) value);
+                } else if (sqlTypes[i].equals("float") || (sqlTypes[i].equals("Float") && value != null)) {
+                    ps.setFloat(i + 1, (Float) value);
                 } else if (sqlTypes[i].equals("BigDecimal")) {
-                    ps.setBigDecimal(i + 1, (BigDecimal) reflector.invokeGettterMethod(item, params[i], methodMap));
+                    ps.setBigDecimal(i + 1, (BigDecimal) value);
                 } else if (sqlTypes[i].equals("byte[]")) {
-                    ps.setBytes(i + 1, (byte[]) reflector.invokeGettterMethod(item, params[i], methodMap));
+                    ps.setBytes(i + 1, (byte[]) value);
                 } else {
-                    throw new SQLException();
+                    // 래퍼 타입, java.util.Date, java.time 등은 getter 의 반환 타입에 맞춰 설정한다(null 포함)
+                    int sqlType = StatementCreatorUtils.javaTypeToSqlParameterType(methodMap.get(params[i]).getReturnType());
+                    StatementCreatorUtils.setParameterValue(ps, i + 1, sqlType, value);
                 }
             } catch (IllegalArgumentException e) {
                 ReflectionUtils.handleReflectionException(e);
