@@ -49,6 +49,19 @@ class EgovRequestLoggingFilterTest {
     }
 
     @Test
+    void matchesExcludePatternsWithinContextPath() {
+        EgovRequestLoggingFilter filter = new EgovRequestLoggingFilter("/actuator/**");
+
+        MockHttpServletRequest excluded = new MockHttpServletRequest("GET", "/app/actuator/health");
+        excluded.setContextPath("/app");
+        MockHttpServletRequest included = new MockHttpServletRequest("GET", "/actuator/users");
+        included.setContextPath("/actuator");
+
+        assertThat(filter.shouldNotFilter(excluded)).isTrue();
+        assertThat(filter.shouldNotFilter(included)).isFalse();
+    }
+
+    @Test
     void invokesFilterChainForIncludedRequests() throws Exception {
         EgovRequestLoggingFilter filter = new EgovRequestLoggingFilter("");
         FilterChain chain = mock(FilterChain.class);

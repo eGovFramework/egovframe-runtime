@@ -94,7 +94,7 @@ org.egovframe.logging.trace.enabled=true
 | `trace.trace-id-key` | String | `traceId` | traceId를 담을 MDC 키 이름 |
 | `trace.span-id-key` | String | `spanId` | spanId를 담을 MDC 키 이름 |
 | `request.enabled` | boolean | `true` | 요청 로깅 on/off |
-| `request.exclude-patterns` | String | `/actuator/**` | 요청 로깅에서 제외할 Ant 스타일 경로 패턴(콤마로 구분) |
+| `request.exclude-patterns` | String | `/actuator/**` | 요청 로깅에서 제외할 Ant 스타일 경로 패턴(콤마로 구분). context path를 제외한 경로로 지정 |
 
 `trace.enabled=true`로 켜면 MDC 삽입과 `logging.pattern.correlation` 자동 주입이 함께 활성화되어 로그에 상관관계 정보가 표시됩니다. `request.enabled`와는 독립적으로 동작하므로 트레이스만 켜거나 요청 로깅만 꺼서 쓸 수도 있습니다.
 
