@@ -24,6 +24,8 @@ import org.springframework.security.access.ConfigAttribute;
 import org.springframework.security.web.FilterInvocation;
 import org.springframework.security.web.access.intercept.FilterInvocationSecurityMetadataSource;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.*;
 import java.util.Map.Entry;
@@ -48,6 +50,14 @@ public class EgovReloadableFilterInvocationSecurityMetadataSource implements Fil
     private static final Logger LOGGER = LoggerFactory.getLogger(EgovReloadableFilterInvocationSecurityMetadataSource.class);
     // reload() 시 새 맵으로 교체(요청 스레드는 완전한 스냅샷만 읽음)
     private volatile Map<RequestMatcher, Collection<ConfigAttribute>> requestMap;
+    private final TransactionSynchronization reloadAfterCommit = new TransactionSynchronization() {
+        @Override
+        public void afterCompletion(int status) {
+            if (status == STATUS_COMMITTED) {
+                reloadNow();
+            }
+        }
+    };
     @Setter
     private EgovSecuredObjectService securedObjectService;
 
@@ -84,16 +94,19 @@ public class EgovReloadableFilterInvocationSecurityMetadataSource implements Fil
         return FilterInvocation.class.isAssignableFrom(clazz);
     }
 
+    /** Spring 트랜잭션 안에서는 커밋이 확정된 뒤에만 최종 권한을 조회합니다. */
     public void reload() {
-        LinkedHashMap<RequestMatcher, List<ConfigAttribute>> reloadedMap = securedObjectService.getRolesAndUrl();
-        Iterator<Entry<RequestMatcher, List<ConfigAttribute>>> iterator = reloadedMap.entrySet().iterator();
-        // 새 맵을 완성한 뒤 교체(제자리 갱신 시 요청 스레드가 빈/부분 맵을 볼 수 있음)
-        Map<RequestMatcher, Collection<ConfigAttribute>> reloaded = new LinkedHashMap<>();
-        while (iterator.hasNext()) {
-            Entry<RequestMatcher, List<ConfigAttribute>> entry = iterator.next();
-            reloaded.put(entry.getKey(), entry.getValue());
+        if (TransactionSynchronizationManager.isActualTransactionActive()
+                && TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(reloadAfterCommit);
+            return;
         }
-        this.requestMap = reloaded;
+        reloadNow();
+    }
+
+    private void reloadNow() {
+        // 새 맵을 완성한 뒤 교체(요청 스레드가 빈 맵이나 일부만 채워진 맵을 보지 않음)
+        this.requestMap = new LinkedHashMap<>(securedObjectService.getRolesAndUrl());
         LOGGER.info("Secured Url Resources - Role Mappings reloaded at Runtime!");
     }
 

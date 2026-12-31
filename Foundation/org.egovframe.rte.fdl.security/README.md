@@ -122,6 +122,10 @@ public class EgovSecurityImportConfig {
 
 `EgovReloadableFilterInvocationSecurityMetadataSource` Bean을 주입받아 `reload()` 호출 시 DB의 URL–권한 매핑을 다시 읽습니다.
 
+Spring 트랜잭션 안에서 권한을 변경하고 `reload()`를 호출하면 커밋 후 DB에서 최종 규칙을 다시 읽습니다. 커밋 전에는 기존 정책을 유지하고, 롤백하면 재적재하지 않습니다. 트랜잭션 밖에서는 호출 즉시 다시 읽습니다.
+
+커밋 후 재적재에 실패하면 오류가 로그에 기록되고 기존 정책이 유지됩니다. 저장된 DB 변경은 취소되지 않으므로 원인을 해결한 뒤 다시 재적재하세요.
+
 ---
 
 ## Spring Security — 메서드 기반 설정 예시

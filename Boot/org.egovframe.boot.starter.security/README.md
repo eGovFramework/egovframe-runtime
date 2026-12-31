@@ -242,6 +242,10 @@ public void refresh() {
 
 재적재는 새 목록을 만든 뒤 한 번에 교체하므로, 처리 중인 요청이 비어 있거나 일부만 채워진 목록을 보지 않습니다.
 
+Spring 트랜잭션 안에서 권한을 변경하고 `reload()`를 호출하면 커밋 후 DB에서 최종 규칙을 다시 읽습니다. 커밋 전에는 기존 정책을 유지하고, 롤백하면 재적재하지 않습니다. 트랜잭션 밖에서는 호출 즉시 다시 읽습니다.
+
+커밋 후 재적재에 실패하면 오류가 로그에 기록되고 기존 정책이 유지됩니다. 저장된 DB 변경은 취소되지 않으므로 원인을 해결한 뒤 다시 재적재하세요.
+
 ### method / pointcut 보호자원
 
 `sql-roles-and-method`, `sql-roles-and-pointcut`, `support-method`, `support-pointcut` 설정과 `EgovSecuredObjectService#getRolesAndMethod()` / `getRolesAndPointcut()` 조회 API 는 제공되지만, **인가 처리에는 적용되지 않습니다**. 메서드 단위 권한은 Spring Security 의 `@EnableMethodSecurity` 와 `@PreAuthorize` 를 사용하세요.
