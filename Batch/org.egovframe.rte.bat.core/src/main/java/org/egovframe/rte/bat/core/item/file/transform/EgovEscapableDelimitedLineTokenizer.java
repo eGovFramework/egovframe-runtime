@@ -201,6 +201,9 @@ public class EgovEscapableDelimitedLineTokenizer extends EgovAbstractLineTokeniz
     }
 
     private String getRegexDelimiter(String delimiter) {
+        if (delimiter.equals("\\")) {
+            return "\\\\";
+        }
         delimiter = delimiter.replace("(", "\\(");
         delimiter = delimiter.replace(")", "\\)");
         delimiter = delimiter.replace("{", "\\{");
@@ -213,6 +216,8 @@ public class EgovEscapableDelimitedLineTokenizer extends EgovAbstractLineTokeniz
         delimiter = delimiter.replace("+", "[+]");
         delimiter = delimiter.replace("$", "[$]");
         delimiter = delimiter.replace("|", "[|]");
+        // "\."처럼 이미 이스케이프한 설정은 그대로 둔다
+        delimiter = delimiter.replaceAll("(?<!\\\\)([.?])", "[$1]");
 
         LOGGER.debug("### EgovEscapableDelimitedLineTokenizer getRegexDelimiter() : {}", delimiter);
         return delimiter;
