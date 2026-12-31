@@ -4,7 +4,6 @@
  신규 구축에는 사용하지 마시고, 기존에 사용 중인 시스템은 지원 중인 최신 버전으로 전환하시기 바랍니다.
 
 ## 표준프레임워크 실행환경
-[Contribution guidelines for this project](README.md)
 
 ### 형상 제외 대상
 - eclipse 프로젝트 관련 파일 : .project, .classpath, .settings/*.*
