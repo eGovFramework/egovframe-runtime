@@ -94,16 +94,20 @@ public class TypeLoaderUsingMetadata implements TypeLoader, InitializingBean {
     }
 
     public Type getType(String id) {
-        return getType(id, null);
+        Map<String, Type> loadingTypes = new HashMap<String, Type>();
+        Type type = getType(id, loadingTypes);
+        // 참조하는 Type 까지 모두 load 한 뒤에 공유, 동시 load 시 먼저 등록된 인스턴스를 정본으로 사용
+        loadingTypes.forEach(typePool::putIfAbsent);
+        return typePool.getOrDefault(id, type);
     }
 
     /**
      * Type <code>id</code>에 해당하는 <code>Type</code> 객체를 읽어온다.
-     * <code>loadingTypes</code>는 현재 loading하고 있는 Type 객제로서 circular reference가
+     * <code>loadingTypes</code>는 이번 호출에서 load한 Type 객제로서 circular reference가
      * 발생한 경우, 무한 loop에 빠지는 것을 막기 위한 arument이다.
      *
      * @param id           type id
-     * @param loadingTypes loading중인 Types
+     * @param loadingTypes 이번 호출에서 load한 Types
      * @return <code>Type</code> 객체
      * @throws NoSuchTypeException          <code>id</code>가 null이거나, 해당하는 Type이 정의되어 있지 않을 경우
      * @throws CircularInheritanceException RecordType의 경우, 순환 상속이 발생한 경우
@@ -117,15 +121,11 @@ public class TypeLoaderUsingMetadata implements TypeLoader, InitializingBean {
             throw new NoSuchTypeException();
         }
 
-        Type type = null;
-
-        // 현재 loading 중인 Type 에서 탐색
-        if (loadingTypes != null) {
-            type = loadingTypes.get(id);
-            if (type != null) {
-                LOGGER.debug("### TypeLoaderUsingMetadata Type(id = \"{}\") exists in load hierachy : {}", id, type);
-                return type;
-            }
+        // 이번 호출에서 load 한 Type 에서 탐색
+        Type type = loadingTypes.get(id);
+        if (type != null) {
+            LOGGER.debug("### TypeLoaderUsingMetadata Type(id = \"{}\") exists in load hierachy : {}", id, type);
+            return type;
         }
 
         // Primitive Type 에서 탐색
@@ -145,9 +145,6 @@ public class TypeLoaderUsingMetadata implements TypeLoader, InitializingBean {
         // [!!! 중요 !!!] Element/Field Type이 자기 자신일 수 있음 : 무한 loop 방지 위해
         // 객체를 먼저 loadingTypes에 등록하고 내부 정의는 나중에 설정
         LOGGER.debug("### TypeLoaderUsingMetadata Load new type(id= \"{}\"", id);
-        if (loadingTypes == null) {
-            loadingTypes = new HashMap<String, Type>();
-        }
 
         // List Type 여부 검사
         if (id.endsWith("[]")) {
@@ -159,8 +156,6 @@ public class TypeLoaderUsingMetadata implements TypeLoader, InitializingBean {
             Type elementType = getType(id.substring(0, id.length() - 2), loadingTypes);
             LOGGER.debug("### TypeLoaderUsingMetadata ListType(id = \"{}\")'s elementType = {}", id, elementType);
             ((ListType) type).setElementType(elementType);
-
-            loadingTypes.remove(id);
         } else {
             LOGGER.debug("### TypeLoaderUsingMetadata Type(id = \"{}\") is a record type", id);
             RecordTypeDefinition recordTypeDefinition = recordTypeDefinitionDao.getRecordTypeDefinition(id);
@@ -203,13 +198,9 @@ public class TypeLoaderUsingMetadata implements TypeLoader, InitializingBean {
                 }
             }
             ((RecordType) type).setFieldTypes(fieldTypes);
-
-            loadingTypes.remove(id);
         }
 
-        // 동시 load 시 먼저 등록된 인스턴스를 정본으로 사용
-        Type existing = typePool.putIfAbsent(id, type);
-        return existing != null ? existing : type;
+        return type;
     }
 
 }
