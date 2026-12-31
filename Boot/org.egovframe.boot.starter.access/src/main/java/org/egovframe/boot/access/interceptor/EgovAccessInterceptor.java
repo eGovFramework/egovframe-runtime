@@ -23,6 +23,7 @@ import org.egovframe.boot.access.service.EgovUserDetailsHelper;
 import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.util.UrlPathHelper;
+import org.springframework.web.cors.PreFlightRequestHandler;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.io.IOException;
@@ -61,6 +62,11 @@ public class EgovAccessInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws IOException {
+        // CORS 사전 요청에는 세션 쿠키가 없고 컨트롤러도 실행되지 않으므로 Spring 의 CORS 처리에 맡김
+        if (handler instanceof PreFlightRequestHandler) {
+            return true;
+        }
+
         // 디코딩 후 "." / ".." 정규화 — 경로 조작에 의한 인가 패턴 우회 차단
         String requestUrl = StringUtils.cleanPath(URL_PATH_HELPER.getPathWithinApplication(request));
 

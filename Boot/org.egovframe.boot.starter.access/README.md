@@ -147,6 +147,7 @@ CREATE TABLE ROLE_AND_URL (
    - 예: 패턴 `/sample/.*` 는 `/sample/list` 에는 일치, `/admin/sample/delete` 에는 불일치
    - 부분 일치를 의도했던 패턴(예: `/admin`)은 `/admin.*` 처럼 전체 경로를 표현하도록 작성해야 합니다.
 4. 일치하는 패턴이 없으면 `access-denied-url` 로 리다이렉트합니다.
+5. CORS 사전 요청(`OPTIONS`)은 권한을 확인하지 않고 Spring MVC의 CORS 설정에 따라 응답합니다. 이어지는 실제 요청은 위 규칙으로 판정합니다.
 
 ## 💻 사용 방법
 
