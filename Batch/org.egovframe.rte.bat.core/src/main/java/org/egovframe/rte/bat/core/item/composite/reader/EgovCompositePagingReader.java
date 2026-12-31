@@ -86,12 +86,10 @@ public class EgovCompositePagingReader<T> implements ItemStreamReader<T> {
     }
 
     /**
-     * 모든 Reader에 close를 호출함
+     * 모든 Reader의 종료를 시도한 뒤 첫 번째 예외에 후속 종료 예외를 담아 전달합니다.
      */
     public void close() throws ItemStreamException {
-        for (ItemStream itemStream : itemReaderList) {
-            itemStream.close();
-        }
+        CompositeReaderCloser.closeAll(itemReaderList);
     }
 
     /**
