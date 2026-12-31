@@ -4,10 +4,15 @@ import org.egovframe.rte.bat.core.item.file.mapping.EgovByteLineMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.item.ExecutionContext;
 import org.springframework.batch.item.file.FlatFileItemReader;
+import org.springframework.batch.item.file.NonTransientFlatFileException;
 import org.springframework.batch.item.file.mapping.PassThroughLineMapper;
 import org.springframework.batch.item.support.CompositeItemStream;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.InputStreamResource;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.io.SequenceInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -15,6 +20,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class EgovFlatFileByteReaderTest {
 
@@ -72,6 +78,74 @@ public class EgovFlatFileByteReaderTest {
         } finally {
             reader.close();
         }
+    }
+
+    @Test
+    void restartCountsRecordsEvenWhenTheStreamSplitsAtDifferentBytes() throws Exception {
+        byte[] data = "가\r\n나\r\n끝".getBytes(StandardCharsets.UTF_8);
+        var checkpoint = new ExecutionContext();
+        var first = splitReader(data, 1, "WINDOWS");
+        first.open(checkpoint);
+        try {
+            assertEquals("1:가\r\n", first.read());
+            first.update(checkpoint);
+            assertEquals("2:나\r\n", first.read());
+        } finally {
+            first.close();
+        }
+
+        var restarted = splitReader(data, 4, "WINDOWS");
+        restarted.open(checkpoint);
+        try {
+            assertEquals("2:나\r\n", restarted.read());
+            assertEquals("3:끝", restarted.read());
+            assertNull(restarted.read());
+        } finally {
+            restarted.close();
+        }
+    }
+
+    @Test
+    void unixRecordRemainsWholeWhenTheSecondLineIsSplit() throws Exception {
+        var reader = splitReader("가\n나\n".getBytes(StandardCharsets.UTF_8), 6, "UNIX");
+        reader.open(new ExecutionContext());
+        try {
+            assertEquals("1:가\n", reader.read());
+            assertEquals("2:나\n", reader.read());
+            assertNull(reader.read());
+        } finally {
+            reader.close();
+        }
+    }
+
+    @Test
+    void readFailureAfterPartialInputDoesNotEmitATruncatedRecord() throws Exception {
+        var closed = InputStream.nullInputStream();
+        closed.close();
+        var reader = newByteReader();
+        reader.setResource(new InputStreamResource(new SequenceInputStream(
+                new ByteArrayInputStream(new byte[] {'A'}), closed)));
+        reader.open(new ExecutionContext());
+        try {
+            assertThrows(NonTransientFlatFileException.class, reader::read);
+        } finally {
+            reader.close();
+        }
+    }
+
+    private EgovFlatFileByteReader<String> splitReader(byte[] data, int split, String os) {
+        var reader = new EgovFlatFileByteReader<String>();
+        reader.setLength(3);
+        reader.setOsType(os);
+        reader.setResource(new InputStreamResource(new SequenceInputStream(
+                new ByteArrayInputStream(data, 0, split), new ByteArrayInputStream(data, split, data.length - split))));
+        reader.setLineMapper(new EgovByteLineMapper<>() {
+            @Override
+            public String mapLine(byte[] line, int lineNumber) {
+                return lineNumber + ":" + new String(line, StandardCharsets.UTF_8);
+            }
+        });
+        return reader;
     }
 
     @Test
