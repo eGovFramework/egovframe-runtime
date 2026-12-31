@@ -140,7 +140,8 @@ public class EgovDelimitedLineTokenizer extends EgovAbstractLineTokenizer {
                 } else {
                     // quotation 이 delimiter 보다 뒤에 있으면 해당 delimiter 기준으로 분리
                     lastCut = (delimiterIndex != -1 ? delimiterIndex : length);
-                    tokens.add(line.substring(beginIndex, lastCut));
+                    String token = line.substring(beginIndex, lastCut);
+                    tokens.add(delimiterIndex != -1 ? token : removeEnclosingQuotes(token));
                     beginIndex = lastCut + delimiter.length();
                 }
                 quoteIndex = line.indexOf(quoteCharacter, beginIndex);
@@ -148,6 +149,17 @@ public class EgovDelimitedLineTokenizer extends EgovAbstractLineTokenizer {
         }
 
         return tokens;
+    }
+
+    // 마지막 token 전체를 한 쌍의 quotation 으로 감싼 경우에만 quotation 을 제거
+    private String removeEnclosingQuotes(String token) {
+        String trimmed = token.trim();
+        int quoteLength = quoteCharacter.length();
+        int endQuoteIndex = trimmed.indexOf(quoteCharacter, quoteLength);
+        if (trimmed.startsWith(quoteCharacter) && endQuoteIndex != -1 && endQuoteIndex + quoteLength == trimmed.length()) {
+            return trimmed.substring(quoteLength, endQuoteIndex);
+        }
+        return token;
     }
 
 }
