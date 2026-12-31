@@ -12,6 +12,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,6 +48,10 @@ public class EgovJdbcIntegrationMetadataStoreTest {
                     + " DEFAULT_TIMEOUT BIGINT, USING_YN CHAR(1), VALIDATE_FROM TIMESTAMP, VALIDATE_TO TIMESTAMP)");
             statement.execute("INSERT INTO EGOV_ITL_ORGANIZATION VALUES ('ORG1', '행정안전부')");
             statement.execute("INSERT INTO EGOV_ITL_ORGANIZATION VALUES ('ORG2', '국세청')");
+            statement.execute("INSERT INTO EGOV_ITL_ORGANIZATION VALUES ('ORG 3', '기관 3')");
+            statement.execute("INSERT INTO EGOV_ITL_SYSTEM VALUES ('SYS KEY', 'ORG 3', 'SYS3', '시스템 3', 'Y')");
+            statement.execute("INSERT INTO EGOV_ITL_SERVICE VALUES ('SVC-KEY-3', 'SYS KEY', 'SVC3',"
+                    + " '조회', 'reqType', 'resType', 'provider', 'Y', 'Y')");
             statement.execute("INSERT INTO EGOV_ITL_SYSTEM VALUES ('SYS-KEY-1', 'ORG1', 'SYS1', '인사시스템', 'Y')");
             statement.execute("INSERT INTO EGOV_ITL_SYSTEM VALUES ('SYS-KEY-2', 'ORG2', 'SYS2', '세정시스템', 'N')");
             statement.execute("INSERT INTO EGOV_ITL_SERVICE VALUES ('SVC-KEY-1', 'SYS-KEY-1', 'SVC1',"
@@ -76,6 +81,18 @@ public class EgovJdbcIntegrationMetadataStoreTest {
         List<IntegrationDefinition> ofConsumer = store.getIntegrationDefinitionOfConsumer("ORG2", "SYS2");
         assertEquals(1, ofConsumer.size());
         assertEquals(1, store.getIntegrationDefinitionOfProvider("ORG1", "SYS1").size());
+    }
+
+    @Test
+    public void testReloadDoesNotMatchUnregisteredIdCombinations() {
+        EgovJdbcIntegrationMetadataStore store = new EgovJdbcIntegrationMetadataStore(dataSource);
+        store.reload();
+
+        assertEquals("SYS KEY", store.getSystemDefinition("ORG 3", "SYS3").getKey());
+        assertEquals("SVC-KEY-3", store.getServiceDefinition("ORG 3", "SYS3", "SVC3").getKey());
+        assertNull(store.getSystemDefinition("ORG", "3 SYS3"));
+        assertNull(store.getServiceDefinition("ORG", "3 SYS3", "SVC3"));
+        assertNull(store.getServiceDefinition("SYS", "KEY SVC3"));
     }
 
     @Test
