@@ -333,6 +333,7 @@ public class EgovSecurityConfiguration {
         return resultMap;
     }
 
+    /** 애플리케이션이 직접 꺼내 호출하는 기존 방식을 위해 제공합니다. 폼 로그인은 보안 필터 체인의 formLogin이 처리합니다. */
     @Bean
     public UsernamePasswordAuthenticationFilter usernamePasswordAuthenticationFilter(AuthenticationManager authenticationManager) {
         UsernamePasswordAuthenticationFilter filter = new UsernamePasswordAuthenticationFilter();
@@ -403,7 +404,6 @@ public class EgovSecurityConfiguration {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationManager authManager,
                                                    SecurityContextRepository securityContextRepository, FilterSecurityInterceptor filterSecurityInterceptor,
-                                                   UsernamePasswordAuthenticationFilter usernamePasswordAuthenticationFilter,
                                                    EgovSecurityConfig securityConfig) throws Exception {
 
         // 익명사용자 활성화
@@ -507,8 +507,6 @@ public class EgovSecurityConfiguration {
             }
 
         });
-
-        http.addFilterBefore(usernamePasswordAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
