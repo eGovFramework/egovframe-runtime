@@ -47,7 +47,6 @@ public class EgovJobVariableListener implements JobExecutionListener {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EgovJobVariableListener.class);
 
-    private Map<String, Object> map = new HashMap<String, Object>();
     private Properties pros;
 
     public Properties getPros() {
@@ -79,7 +78,8 @@ public class EgovJobVariableListener implements JobExecutionListener {
     }
 
     public Map<String, Object> getVariableMap() {
-        map.clear();
+        // 여러 Step 과 스레드가 함께 호출하므로 호출마다 새 Map 을 만든다
+        Map<String, Object> map = new HashMap<>();
         Enumeration<?> propertyNames = pros.propertyNames();
         String key = "";
         while (propertyNames.hasMoreElements()) {
