@@ -20,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.util.ReflectionUtils;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
@@ -235,6 +236,17 @@ public class EgovReflectionSupport<T> {
     }
 
     /**
+     * VO와 상위 클래스에서 이름이 같은 field를 찾는다. 하위 클래스에 선언된 field가 우선한다.
+     */
+    private static Field retrieveField(Class<?> type, String name) throws NoSuchFieldException {
+        Field field = ReflectionUtils.findField(type, name);
+        if (field == null) {
+            throw new NoSuchFieldException(name);
+        }
+        return field;
+    }
+
+    /**
      * VO의 field의 타입 get
      *
      * @param type  VO의 타입
@@ -244,7 +256,7 @@ public class EgovReflectionSupport<T> {
         fieldType = new Type[names.length];
         for (int i = 0; i < names.length; i++) {
             try {
-                fieldType[i] = type.newInstance().getClass().getDeclaredField(names[i]).getType();
+                fieldType[i] = retrieveField(type.newInstance().getClass(), names[i]).getType();
             } catch (SecurityException | NoSuchFieldException | InstantiationException | IllegalAccessException e) {
                 ReflectionUtils.handleReflectionException(e);
             }
@@ -258,7 +270,7 @@ public class EgovReflectionSupport<T> {
         String[] sqlTypes = new String[params.length];
         for (int i = 0; i < params.length; i++) {
             try {
-                sqlTypes[i] = item.getClass().getDeclaredField(params[i]).getType().getSimpleName().toString();
+                sqlTypes[i] = retrieveField(item.getClass(), params[i]).getType().getSimpleName().toString();
             } catch (SecurityException | NoSuchFieldException e) {
                 ReflectionUtils.handleReflectionException(e);
             }
