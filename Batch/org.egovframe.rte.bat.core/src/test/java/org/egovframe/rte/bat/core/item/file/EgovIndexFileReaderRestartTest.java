@@ -78,6 +78,34 @@ class EgovIndexFileReaderRestartTest {
     }
 
     @Test
+    void sameNameSizeAndTimestampCannotHideChangesToUnreadRows() throws Exception {
+        String data = "A1\nA2\n" + "A3\n".repeat(4096);
+        var original = Files.writeString(directory.resolve("sales_NDX_20261230090000.csv"), data);
+        var timestamp = Files.getLastModifiedTime(original);
+        var checkpoint = commitFirstRow(0);
+
+        Files.writeString(original, data.substring(0, data.length() - 3) + "B3\n");
+        Files.setLastModifiedTime(original, timestamp);
+        assertThrows(ItemStreamException.class, () -> open(0, checkpoint));
+
+        Files.writeString(original, data);
+        var resumed = open(0, checkpoint);
+        try {
+            assertEquals("A2", resumed.read());
+        } finally {
+            resumed.close();
+        }
+    }
+
+    @Test
+    void filenameAndCountWithoutChecksumCannotResume() throws Exception {
+        Files.writeString(directory.resolve("sales_NDX_20261230090000.csv"), "A1\nA2\n");
+        var state = commitFirstRow(0);
+        state.remove("EgovIndexFileReader.sha256." + directory.toUri() + "sales_NDX(0).csv");
+        assertThrows(ItemStreamException.class, () -> open(0, state));
+    }
+
+    @Test
     void positionAloneCannotIdentifyTheOriginalFile() throws Exception {
         Files.writeString(directory.resolve("sales_NDX_20261231090000.csv"), "B1\nB2\n");
         var legacy = new ExecutionContext();
