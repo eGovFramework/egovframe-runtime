@@ -26,6 +26,7 @@ org/egovframe/rte/fdl/access/
 - **인가(권한별 접근 제한)**: 세션의 `accessUser`(사용자 식별자)로 권한 목록을 찾고, 권한에 매핑된 URL 패턴과 요청 URL이 매칭되면 통과
 - **매칭 방식**: `regex`(기본) 또는 `ant`
 - **적용 범위**: `mappingPath`에 매칭되는 요청에만 인터셉터 적용, `excludeList`는 제외
+- **CORS 사전 요청**: `OPTIONS` 사전 요청은 권한을 확인하지 않고 Spring MVC의 CORS 설정에 따라 응답하며, 이어지는 실제 요청은 그대로 확인
 
 ---
 
