@@ -49,7 +49,6 @@ import org.springframework.security.crypto.password.NoOpPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -243,13 +242,6 @@ public class EgovSecurityConfiguration {
     }
 
     @Bean
-    public UsernamePasswordAuthenticationFilter usernamePasswordAuthenticationFilter(AuthenticationManager authenticationManager) {
-        UsernamePasswordAuthenticationFilter filter = new UsernamePasswordAuthenticationFilter();
-        filter.setAuthenticationManager(authenticationManager);
-        return filter;
-    }
-
-    @Bean
     public EgovLoginFailHandler egovLoginFailHandler() {
         return new EgovLoginFailHandler(properties);
     }
@@ -294,8 +286,7 @@ public class EgovSecurityConfiguration {
             EgovReloadableFilterInvocationSecurityMetadataSource databaseSecurityMetadataSource,
             @Qualifier("roleHierarchy") RoleHierarchy roleHierarchy,
             LoginUrlAuthenticationEntryPoint loginUrlAuthenticationEntryPoint,
-            EgovAccessDeniedHandler egovAccessDeniedHandler,
-            UsernamePasswordAuthenticationFilter usernamePasswordAuthenticationFilter
+            EgovAccessDeniedHandler egovAccessDeniedHandler
     ) throws Exception {
 
         // 익명사용자 활성화
@@ -387,8 +378,6 @@ public class EgovSecurityConfiguration {
             }
 
         });
-
-        http.addFilterBefore(usernamePasswordAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
