@@ -132,7 +132,7 @@ public final class TypedMessageHeader extends TypedMap implements EgovIntegratio
             put(REQUEST_SEND_TIME, PrimitiveType.CALENDAR);
             put(REQUEST_RECEIVE_TIME, PrimitiveType.CALENDAR);
             put(RESPONSE_SEND_TIME, PrimitiveType.CALENDAR);
-            put(RESPONSE_SEND_TIME, PrimitiveType.CALENDAR);
+            put(RESPONSE_RECEIVE_TIME, PrimitiveType.CALENDAR);
             put(RESULT_CODE, PrimitiveType.STRING);
             put(RESULT_MESSAGE, PrimitiveType.STRING);
         }

@@ -1,13 +1,18 @@
 package org.egovframe.rte.itl.integration.message.typed;
 
+import org.egovframe.rte.itl.integration.EgovIntegrationMessageHeader.ResultCode;
+import org.egovframe.rte.itl.integration.message.simple.SimpleMessageHeader;
 import org.egovframe.rte.itl.integration.type.PrimitiveType;
 import org.egovframe.rte.itl.integration.type.RecordType;
 import org.egovframe.rte.itl.integration.type.Type;
 import org.junit.jupiter.api.Test;
 
+import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class TypedMessageTest {
@@ -22,6 +27,32 @@ public class TypedMessageTest {
             put("stringValue", PrimitiveType.STRING);
         }
     });
+
+    @Test
+    public void testResponseReceiveTimeIsIndependentOfSendTime() {
+        var header = new TypedMessage(bodyType).getHeader();
+        var sent = new GregorianCalendar(2026, 0, 2, 3, 4, 5);
+        var received = new GregorianCalendar(2026, 0, 2, 3, 4, 6);
+
+        header.setResponseSendTime(sent);
+        assertNull(header.getResponseReceiveTime());
+        header.setResponseReceiveTime(received);
+
+        assertEquals(sent, header.getResponseSendTime());
+        assertEquals(received, header.getResponseReceiveTime());
+    }
+
+    @Test
+    public void testResponseTimesSurviveHeaderConstructionAndCopy() {
+        var sent = new GregorianCalendar(2026, 0, 2, 3, 4, 5);
+        var received = new GregorianCalendar(2026, 0, 2, 3, 4, 6);
+        var header = new TypedMessageHeader("id", "provider", "system", "service", "consumer",
+                "client", null, null, sent, received, ResultCode.OK, "ok");
+
+        var copy = new SimpleMessageHeader(header);
+        assertEquals(sent, copy.getResponseSendTime());
+        assertEquals(received, copy.getResponseReceiveTime());
+    }
 
     @Test
     public void testSetAttachmentsRejectsNullValue() {
