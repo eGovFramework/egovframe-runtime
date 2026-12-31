@@ -101,6 +101,9 @@
         <!-- MongoDB : Boot mongodb-driver-bom(bson 등) 을 rte-root 드라이버 버전에 정렬 -->
         <mongodb.version>5.13.0</mongodb.version>
 
+        <!-- CXF : Boot 3.5.16 의 Jetty 12.0(Jakarta EE 10) 과 맞는 4.1.x (rte-root 의 4.2.3 은 Jetty 12.1 · EE 11 전용) -->
+        <cxf.version>4.1.10</cxf.version>
+
         <!-- embedded tomcat : Boot 3.5.16 기본값(10.1.55) 재정의 (Boot BOM 이 ${tomcat.version} 으로 tomcat-embed-* 등 7개 관리) -->
         <tomcat.version>10.1.61</tomcat.version>
 
@@ -303,6 +306,18 @@
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-lang3</artifactId>
                 <version>${commons-lang3.version}</version>
+            </dependency>
+
+            <!-- Apache CXF -->
+            <dependency>
+                <groupId>org.apache.cxf</groupId>
+                <artifactId>cxf-rt-frontend-jaxws</artifactId>
+                <version>${cxf.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.cxf</groupId>
+                <artifactId>cxf-rt-transports-http-jetty</artifactId>
+                <version>${cxf.version}</version>
             </dependency>
 
             <!-- SpringDoc OpenAPI -->
