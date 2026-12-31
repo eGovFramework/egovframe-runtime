@@ -52,8 +52,8 @@ public class EgovIndexFileReader<T> implements ItemStreamReader<T> {
     private static final Logger LOGGER = LoggerFactory.getLogger(EgovIndexFileReader.class);
     private static final String INDEX_FILE_UNIQUE_KEY = "_NDX";
     private static final int INDEX_NUMBER_LENGTH = 14;
+    private static final String INPUT_KEY_PREFIX = "EgovIndexFileReader.input.";
     private ItemReader<T> reader;
-    private String stepName;
 
     private ResourceLoader resourceLoader;
     private Resource resource;
@@ -91,10 +91,12 @@ public class EgovIndexFileReader<T> implements ItemStreamReader<T> {
         this.lineMapper = lineMapper;
     }
 
+    /**
+     * 새 실행에서만 상대 순번으로 파일을 선택합니다. 재시작 시에는 저장한 파일의 읽기 위치를 사용합니다.
+     */
     @BeforeStep
     public void beforeStep(StepExecution stepExecution) {
-        this.stepName = stepExecution.getStepName();
-        configureReaderIndexResouce();
+        configureReaderIndexResource(stepExecution.getExecutionContext());
     }
 
     @Override
@@ -163,7 +165,7 @@ public class EgovIndexFileReader<T> implements ItemStreamReader<T> {
         }
     }
 
-    private void configureReaderIndexResouce() {
+    private void configureReaderIndexResource(ExecutionContext context) {
         // Input Resource Type에 따라 필요한 설정 값 세팅
         int index = indexResource.lastIndexOf("/");
         String resourceFileName = indexResource.substring(index + 1);
@@ -190,12 +192,32 @@ public class EgovIndexFileReader<T> implements ItemStreamReader<T> {
         Pattern p = Pattern.compile("^[a-zA-Z0-9_]+" + INDEX_FILE_UNIQUE_KEY + "\\([+-]?[0-9]+\\)[a-zA-Z0-9_.]*$");
         Matcher m = p.matcher(resourceFileName);
         if (m.find()) {
-            index = resourceFileName.indexOf(INDEX_FILE_UNIQUE_KEY);
-            indexFileHeader = resourceFileName.substring(0, index + INDEX_FILE_UNIQUE_KEY.length());
+            indexFileHeader = resourceFileName.substring(0, resourceFileName.indexOf('('));
         } else {
             throw new RuntimeException("The FileNamePattern is invalid(Resouce Property). example : 'FileName'+'_NDX(number)'");
         }
 
+        String inputKey = INPUT_KEY_PREFIX + indexResource;
+        String fileName;
+        if (context.containsKey(inputKey)) {
+            fileName = context.getString(inputKey);
+        } else {
+            // 이전 버전에서 읽은 건수만 남긴 경우에는 어느 파일의 위치인지 확정할 수 없습니다.
+            if (context.getInt("FlatFileItemReader.read.count", 0) > 0) {
+                throw new ItemStreamException("Cannot resume indexed input without the original filename: " + indexResource);
+            }
+            fileName = selectFileName(resourceDirectory);
+        }
+
+        if (!fileName.matches(Pattern.quote(indexFileHeader) + "_\\d{" + INDEX_NUMBER_LENGTH + "}[a-zA-Z0-9_.]*")) {
+            throw new ItemStreamException("Invalid indexed input filename: " + fileName);
+        }
+        String path = org.apache.commons.io.FilenameUtils.concat(resourceDirectory, fileName);
+        this.resource = resourceLoader.getResource(path);
+        context.putString(inputKey, fileName);
+    }
+
+    private String selectFileName(String resourceDirectory) {
         Resource resourceIndex = resourceLoader.getResource(resourceDirectory);
         File dir = null;
 
@@ -243,22 +265,7 @@ public class EgovIndexFileReader<T> implements ItemStreamReader<T> {
             throw new RuntimeException("The file specified by the index does not exist. Please check the range. (" + indexKey + ")");
         }
 
-        String nominatedFileName = indexFileList.get(indexFileList.size() + indexKeyNo - 1);
-
-        Pattern patternFile = Pattern.compile("^[a-zA-Z0-9_]+" + INDEX_FILE_UNIQUE_KEY + "_" + "\\d{" + INDEX_NUMBER_LENGTH + "}[a-zA-Z0-9_.]*$");
-        Matcher matcherFile = patternFile.matcher(nominatedFileName);
-
-        if (!matcherFile.find()) {
-            LOGGER.debug("### EgovIndexFileReader RconfigureReaderIndexResouce() Result : index file type - FAIL");
-            throw new RuntimeException("The rules for filenames that ItemReader should read are not correct. example : 'FileName'+'_NDX_'+'YYYYMMDDhhmmss'");
-        } else {
-            LOGGER.debug("### EgovIndexFileReader RconfigureReaderIndexResouce() Result : index file type - OK");
-        }
-
-        String convertResource = org.apache.commons.io.FilenameUtils.concat(resourceDirectory, nominatedFileName);
-        LOGGER.debug("### EgovIndexFileReader configureReaderIndexResouce() Convert Resource Path : {}", convertResource);
-
-        this.resource = resourceLoader.getResource(convertResource);
+        return indexFileList.get(indexFileList.size() + indexKeyNo - 1);
     }
 
 }
