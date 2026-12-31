@@ -1,21 +1,22 @@
-# 표준프레임워크 실행환경
-[Contribution guidelines for this project](README.md)
-## 형상 제외 대상
+# 지원이 종료된 버전입니다.
 
+ 이 브랜치(표준프레임워크 3.x)는 기술지원이 종료되어 기능 개선, 오류 수정, 보안 패치를 제공하지 않습니다.
+ 신규 구축에는 사용하지 마시고, 기존에 사용 중인 시스템은 지원 중인 최신 버전으로 전환하시기 바랍니다.
+
+## 표준프레임워크 실행환경
+[Contribution guidelines for this project](README.md)
+
+### 형상 제외 대상
 - eclipse 프로젝트 관련 파일 : .project, .classpath, .settings/*.*
 - output 파일 : target/**/*.*
 
-## maven build command
-
+### maven build command
 mvn -Dmaven.test.skip=true source:jar install
-
 mvn -Dencoding=UTF-8 javadoc:javadoc
-
 mvn -Dmaven.test.skip=true -Dencoding=UTF-8 clean install source:jar
-
 mvn -Dmaven.test.skip=true -Dencoding=UTF-8 clean install javadoc:jar
 
-# tobe release note 
+### tobe release note 
 * 2018-06-12 : 표준프레임워크 README 정리
 * 2018-06-12 : (egovframework.rte.fdl.cmmn) Spring Framework 4.3.16 > 4.3.22(OSS 버전 업그레이드
 * 2018-06-12 : (egovframework.rte.fdl.cmmn) org.aspectj.aspectjweaver / org.spectj.aspectjrt 1.8.0 > 1.8.14
@@ -35,7 +36,7 @@ mvn -Dmaven.test.skip=true -Dencoding=UTF-8 clean install javadoc:jar
 * 2018-06-12 : 표준프레임워크 소스 최종 정리
 * 2018-04-12 : 표준프레임워크 반영(소스정리 GIT 반영)(Ver. 3.8)
 
-# before release note
+### before release note
 * 2018-05-15 : 표준프레임워크 최종 반영(소스정리 GIT 반영)(Ver. 3.7)
 * 2017-05-10 : spring 4.2.4 반영
 * 2017-05-02 : spring batch 3.0.6 반영
@@ -50,21 +51,17 @@ mvn -Dmaven.test.skip=true -Dencoding=UTF-8 clean install javadoc:jar
 * 2013-05-28 : (egovframework.rte.fdl.excel, 2.6) Apache POI 3.9, jxls 1.0.2 업그레이드
 * 2013-05-29 : (egovframework.rte.fdl.excel, 2.6) mapBeanName 처리 방식 추가 (bean 활용)
 * 2013-05-29 : 실행환경 전체 2.6 반영
-
 * 2013-09-04 : (egovframework.rte.fdl.idgnr, 2.6.1) 내부 트랜잭션 분리
 * 2013-11-21 : (egovframework.rte.psl.dataaccess, 2.6.1) EgovAbstractMapper listWithPaging() 메소드 오류 수정
-
 * 2013-12-30 : 실행환경 전체 2.7 반영
 * 2014-07-24 : 실행환경 전체 3.1 반영
 * 2014-08-22 : (egovframework.rte.fdl.idgnr) Sequence 오류 수정
-
 이하 release note 참조
 * 2014-09-03 : (egovframework.rte.fdl.excel) EgovExcelUtil 수식 반환 값이 문자열 아니면 숫자여서 예외처리
 ----
 * 2015-05-01 : spring 4.0.9 반영
 * 2015-06-02 : 엑셀다운로드 라이브러리 버그 (파일명 변경불가) - AbstractPOIExcelView 버그 수정
 * 2015-08-18 : 실행환경 전체 3.5 반영 
-
 * 2015-09-03 : 실행환경 3.5 몽고(egovframework.rte.psl.data.mongodb) 버그 개선
     - maven dependency spring 3.2 > 3.5 적용
     - spring-data-mongodb 1.7.2.RELEAS 적용
@@ -88,14 +85,7 @@ mvn -Dmaven.test.skip=true -Dencoding=UTF-8 clean install javadoc:jar
  * 2015-03-15 : mybatis-spring 1.2.3 반영
  * 2015-03-15 : egovframework.rte.psl.data.jpa > spring 4.0.9 pom 충돌 대응 정리
  * 2015-03-15 : egovframework.rte.bat.core 팩키지 deprecated 관련 처리 
-			 - org.springframework.scheduling.quartz.SimpleTriggerBean(Spring 4.1.x삭제됨 junit 수정)
-			- org.springframework.scheduling.quartz.SimpleTriggerBean >  org.springframework.scheduling.quartz.CronTriggerFactoryBean
-			 - egovframework.rte.bat.core/src/test/resources/META-INF/spring/launch/context-scheduler.xml 수정
-
-# 위키 작성 문법
-```
-https://help.github.com/articles/basic-writing-and-formatting-syntax/
-https://about.gitlab.com/handbook/product/technical-writing/markdown-guide/
-```
-
+    - org.springframework.scheduling.quartz.SimpleTriggerBean(Spring 4.1.x삭제됨 junit 수정)
+	- org.springframework.scheduling.quartz.SimpleTriggerBean >  org.springframework.scheduling.quartz.CronTriggerFactoryBean
+	- egovframework.rte.bat.core/src/test/resources/META-INF/spring/launch/context-scheduler.xml 수정
  
