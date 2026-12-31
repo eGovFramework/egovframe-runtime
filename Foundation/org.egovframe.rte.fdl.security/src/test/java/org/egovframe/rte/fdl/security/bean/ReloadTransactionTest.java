@@ -11,20 +11,29 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
+import org.springframework.security.access.ConfigAttribute;
 import org.springframework.security.access.SecurityConfig;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 권한 변경과 재적재를 한 트랜잭션에서 처리할 때 확정된 정책만 적용하는지 확인합니다. */
+/** 트랜잭션과 동시 재적재에서 마지막으로 확정된 정책만 적용하는지 확인합니다. */
 class ReloadTransactionTest {
 
     private EmbeddedDatabase database;
     private JdbcTemplate jdbc;
     private TransactionTemplate transaction;
+    private EgovSecurityConfig config;
+    private SecuredObjectDAO dao;
     private EgovReloadableFilterInvocationSecurityMetadataSource source;
 
     @BeforeEach
@@ -35,8 +44,8 @@ class ReloadTransactionTest {
         jdbc.update("INSERT INTO url_policy VALUES ('^/admin$', 'ROLE_ADMIN')");
         transaction = new TransactionTemplate(new DataSourceTransactionManager(database));
 
-        EgovSecurityConfig config = new EgovSecurityConfig();
-        SecuredObjectDAO dao = new SecuredObjectDAO(config);
+        config = new EgovSecurityConfig();
+        dao = new SecuredObjectDAO(config);
         dao.setDataSource(database);
         dao.setSqlRolesAndUrl("SELECT url, authority FROM url_policy");
         SecuredObjectServiceImpl service = new SecuredObjectServiceImpl(config);
@@ -81,6 +90,43 @@ class ReloadTransactionTest {
         changePolicy("ROLE_USER");
         source.reload();
 
+        assertPolicy("ROLE_USER");
+    }
+
+    @Test
+    void olderReloadDoesNotReplaceNewerPolicy() throws Exception {
+        CountDownLatch oldPolicyRead = new CountDownLatch(1);
+        CountDownLatch newPolicyApplied = new CountDownLatch(1);
+        Thread slowReload = new Thread(source::reload);
+        source.setSecuredObjectService(new SecuredObjectServiceImpl(config) {
+            {
+                setSecuredObjectDAO(dao);
+            }
+
+            @Override
+            public LinkedHashMap<RequestMatcher, List<ConfigAttribute>> getRolesAndUrl() {
+                LinkedHashMap<RequestMatcher, List<ConfigAttribute>> roles = super.getRolesAndUrl();
+                if (Thread.currentThread() == slowReload) {
+                    oldPolicyRead.countDown();
+                    try {
+                        newPolicyApplied.await(10, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                return roles;
+            }
+        });
+
+        slowReload.start();
+        assertTrue(oldPolicyRead.await(10, TimeUnit.SECONDS));
+        changePolicy("ROLE_USER");
+        source.reload();
+        assertPolicy("ROLE_USER");
+        newPolicyApplied.countDown();
+        slowReload.join(10_000);
+
+        assertFalse(slowReload.isAlive());
         assertPolicy("ROLE_USER");
     }
 

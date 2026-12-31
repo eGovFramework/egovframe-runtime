@@ -29,6 +29,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * URL 보호자원-권한 매핑을 보관하고 재적재하는 메타데이터 소스.
@@ -50,6 +51,8 @@ public class EgovReloadableFilterInvocationSecurityMetadataSource implements Fil
     private static final Logger LOGGER = LoggerFactory.getLogger(EgovReloadableFilterInvocationSecurityMetadataSource.class);
     // reload() 시 새 맵으로 교체(요청 스레드는 완전한 스냅샷만 읽음)
     private volatile Map<RequestMatcher, Collection<ConfigAttribute>> requestMap;
+    private final AtomicLong startedReloads = new AtomicLong();
+    private long appliedReload;
     private final TransactionSynchronization reloadAfterCommit = new TransactionSynchronization() {
         @Override
         public void afterCompletion(int status) {
@@ -105,8 +108,17 @@ public class EgovReloadableFilterInvocationSecurityMetadataSource implements Fil
     }
 
     private void reloadNow() {
+        long started = startedReloads.incrementAndGet();
         // 새 맵을 완성한 뒤 교체(요청 스레드가 빈 맵이나 일부만 채워진 맵을 보지 않음)
-        this.requestMap = new LinkedHashMap<>(securedObjectService.getRolesAndUrl());
+        Map<RequestMatcher, Collection<ConfigAttribute>> reloaded = new LinkedHashMap<>(securedObjectService.getRolesAndUrl());
+        synchronized (startedReloads) {
+            // 나중에 시작한 재적재가 먼저 끝났으면 이전에 읽은 정책으로 덮어쓰지 않음
+            if (started < appliedReload) {
+                return;
+            }
+            appliedReload = started;
+            this.requestMap = reloaded;
+        }
         LOGGER.info("Secured Url Resources - Role Mappings reloaded at Runtime!");
     }
 
