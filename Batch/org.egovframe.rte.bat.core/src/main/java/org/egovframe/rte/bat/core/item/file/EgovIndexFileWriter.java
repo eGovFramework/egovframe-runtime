@@ -55,6 +55,7 @@ public class EgovIndexFileWriter<T> implements ItemStreamWriter<T> {
     private static final Logger LOGGER = LoggerFactory.getLogger(EgovIndexFileWriter.class);
     private static final String INDEX_FILE_UNIQUE_KEY = "_NDX";
     private static final int INDEX_NUMBER_LENGTH = 14;
+    private static final String OUTPUT_KEY_PREFIX = "EgovIndexFileWriter.output.";
     private ItemWriter<T> writer;
     private String stepName;
 
@@ -102,10 +103,24 @@ public class EgovIndexFileWriter<T> implements ItemStreamWriter<T> {
         this.lineAggregator = lineAggregator;
     }
 
+    /**
+     * 새 실행에서만 상대 순번으로 파일을 선택합니다. 재시작 시에는 저장한 파일에 이어서 기록합니다.
+     */
     @BeforeStep
     public void beforeStep(StepExecution stepExecution) throws ClassNotFoundException {
         this.stepName = stepExecution.getStepName();
+        ExecutionContext context = stepExecution.getExecutionContext();
+        String outputKey = OUTPUT_KEY_PREFIX + indexResource;
+        if (context.containsKey(outputKey)) {
+            this.resource = resolveOutput(indexResource.substring(0, indexResource.lastIndexOf("/")), context.getString(outputKey));
+            return;
+        }
+        // 이전 버전에서 기록 위치만 남긴 경우에는 어느 파일의 위치인지 확정할 수 없습니다.
+        if (context.getLong("FlatFileItemWriter.current.count", 0) > 0) {
+            throw new ItemStreamException("Cannot resume indexed output without the original filename: " + indexResource);
+        }
         configureWriterIndexResouce();
+        context.putString(outputKey, resource.getFilename());
     }
 
     @Override
@@ -249,18 +264,7 @@ public class EgovIndexFileWriter<T> implements ItemStreamWriter<T> {
         if (indexKeyNo == 1 && (ArrayUtils.isEmpty(fileInfoList) || fileInfoList.length == 0)) {
             LOGGER.debug("### EgovIndexFileWriter No existing index files found, creating initial filename for (+1) option");
             String initialFileName = generateInitialIndexFilename(resourceFileName);
-            String convertResource = org.apache.commons.io.FilenameUtils.concat(resourceDirectory, initialFileName);
-            LOGGER.debug("### EgovIndexFileWriter Convert Resource Path : {}", convertResource);
-
-            // 파일 시스템 경로인지 확인하여 적절한 리소스 생성
-            if (resourceDirectory.startsWith("/") || resourceDirectory.startsWith("./") ||
-                    resourceDirectory.startsWith("target/") || resourceDirectory.contains(":\\")) {
-                // 파일 시스템 경로
-                this.resource = new FileSystemResource(convertResource);
-            } else {
-                // classpath 리소스
-                this.resource = resourceLoader.getResource(convertResource);
-            }
+            this.resource = resolveOutput(resourceDirectory, initialFileName);
             return;
         }
 
@@ -318,16 +322,20 @@ public class EgovIndexFileWriter<T> implements ItemStreamWriter<T> {
             nominatedFileName = generateNewIndexFilename(nominatedFileName);
         }
 
-        String convertResource = org.apache.commons.io.FilenameUtils.concat(resourceDirectory, nominatedFileName);
+        this.resource = resolveOutput(resourceDirectory, nominatedFileName);
+    }
+
+    private Resource resolveOutput(String resourceDirectory, String fileName) {
+        String path = org.apache.commons.io.FilenameUtils.concat(resourceDirectory, fileName);
+        LOGGER.debug("### EgovIndexFileWriter Convert Resource Path : {}", path);
 
         // 파일 시스템 경로인지 확인하여 적절한 리소스 생성
-        if (resourceDirectory.startsWith("/") || resourceDirectory.startsWith("./") || resourceDirectory.startsWith("target/") || resourceDirectory.contains(":\\")) {
-            // 파일 시스템 경로
-            this.resource = new FileSystemResource(convertResource);
-        } else {
-            // classpath 리소스
-            this.resource = resourceLoader.getResource(convertResource);
+        if (resourceDirectory.startsWith("/") || resourceDirectory.startsWith("./") ||
+                resourceDirectory.startsWith("target/") || resourceDirectory.contains(":\\")) {
+            return new FileSystemResource(path);
         }
+        // classpath 리소스
+        return resourceLoader.getResource(path);
     }
 
     // (+1) 옵션이고 기존 파일이 없으면 초기 파일명 생성
