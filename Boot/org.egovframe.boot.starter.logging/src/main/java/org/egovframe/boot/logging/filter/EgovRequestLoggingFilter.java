@@ -24,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -63,9 +64,9 @@ public class EgovRequestLoggingFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String uri = request.getRequestURI();
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
         for (String pattern : excludePatterns) {
-            if (pathMatcher.match(pattern, uri)) {
+            if (pathMatcher.match(pattern, path)) {
                 return true;
             }
         }
