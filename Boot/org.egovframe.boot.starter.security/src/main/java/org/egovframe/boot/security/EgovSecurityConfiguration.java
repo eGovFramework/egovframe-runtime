@@ -24,6 +24,7 @@ import org.egovframe.boot.security.userdetails.jdbc.EgovJdbcUserDetailsManager;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
@@ -53,6 +54,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.util.matcher.RegexRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.ObjectUtils;
@@ -280,6 +282,13 @@ public class EgovSecurityConfiguration {
         EgovReloadableFilterInvocationSecurityMetadataSource source = new EgovReloadableFilterInvocationSecurityMetadataSource(collect);
         source.setSecuredObjectService(securedObjectService);
         return source;
+    }
+
+    /** 로그아웃하거나 만료된 세션을 동시 접속 수에서 제외합니다. */
+    @Bean
+    @ConditionalOnMissingBean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
     }
 
     @Bean

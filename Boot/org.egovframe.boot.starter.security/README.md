@@ -13,7 +13,7 @@ JDBC 기반 사용자 인증, DB 기반 URL 권한 관리(실행 중 재적재),
 - **DB 기반 URL 인가**: 보호자원(URL)–권한 매핑을 **요청 시점에** 조회하여 판단, `reload()` 로 재기동 없이 반영
 - **Role Hierarchy 지원**: 계층적 권한 구조(미설정 시 기본 계층 `ROLE_ADMIN > ROLE_USER > ROLE_ANONYMOUS`)
 - **다양한 패스워드 인코딩**: BCrypt(기본값), SHA 계열, 사용자 ID salt SHA-256(`egov-sha256`), MD5, LDAP 등
-- **세션 관리**: 동시 접속 세션 수 제어
+- **세션 관리**: 동시 접속 세션 수 제어, 로그아웃·만료된 세션 자동 제외(`HttpSessionEventPublisher` 자동 등록)
 - **보안 헤더 설정**: X-Content-Type-Options, X-Frame-Options, X-XSS-Protection, Cache-Control
 - **CSRF 보호**: CSRF 토큰 기반 보호 기능(선택)
 - **정규식 및 PathPattern 지원**: URL 매칭을 위한 유연한 패턴 지원

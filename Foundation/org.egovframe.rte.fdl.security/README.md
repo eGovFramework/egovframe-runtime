@@ -103,6 +103,12 @@ Globals.SecurityConfigPath=egovframework/egovProps/conf/egov-security-config.pro
 
 설정 키는 `EgovSecurityConfig`의 프로퍼티명과 동일해야 합니다. (예: `loginUrl`, `loginProcessUrl`, `dataSource`, `jdbcUsersByUsernameQuery`, `jdbcAuthoritiesByUsernameQuery`, `sqlRolesAndUrl`, `requestMatcherType`, `permitAllList`, `hash`, `csrf` 등.)
 
+`errorIfMaximumExceeded=true`로 새 로그인을 거부하려면 서블릿 컨테이너에 `HttpSessionEventPublisher`를 리스너로 등록해야 합니다. 등록하지 않으면 로그아웃하거나 만료된 세션도 접속 중으로 계산되어 다시 로그인할 수 없습니다.
+
+```java
+servletContext.addListener(new org.springframework.security.web.session.HttpSessionEventPublisher());
+```
+
 ### 3) Spring에 `EgovSecurityConfiguration` 로드
 
 ```java
