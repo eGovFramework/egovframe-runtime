@@ -15,6 +15,7 @@
  */
 package org.egovframe.rte.bat.core.operation;
 
+import org.egovframe.rte.bat.core.operation.lock.EgovJdbcResourceLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.Job;
@@ -26,10 +27,12 @@ import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.core.repository.JobExecutionAlreadyRunningException;
 import org.springframework.batch.core.repository.JobInstanceAlreadyCompleteException;
 import org.springframework.batch.core.repository.JobRestartException;
+import org.springframework.dao.DataAccessException;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * 실행 정책을 적용하는 {@link JobLauncher} 데코레이터.
@@ -55,8 +58,18 @@ import java.util.Set;
  * &lt;/bean&gt;
  * </pre>
  *
- * <p>조회와 실행 사이에 다른 서버가 같은 Job 을 띄우는 경합까지 막지는 않는다. 그 수준의 배타 실행이 필요하면 DB 락 같은
- * 별도 수단을 함께 쓴다.</p>
+ * <p>기본 설정은 조회와 실행 사이에 다른 서버가 같은 Job 을 띄우는 경합까지 막지는 않는다. 여러 서버가 같은 Job 을 실행하거나
+ * 재시작할 수 있으면 {@code launchLock} 에 {@link EgovJdbcResourceLock} 을 지정한다. Step 에 거는
+ * {@code EgovResourceLockStepListener} 는 실행이 등록된 뒤에 동작하므로 동시 재시작의 중복 처리를 막지 못한다.</p>
+ *
+ * <pre>
+ * &lt;bean id="launchLock" class="org.egovframe.rte.bat.core.operation.lock.EgovJdbcResourceLock"&gt;
+ *     &lt;constructor-arg ref="dataSource"/&gt;
+ *     &lt;property name="expireMillis" value="60000"/&gt;
+ * &lt;/bean&gt;
+ * &lt;!-- policyJobLauncher 에 추가 --&gt;
+ * &lt;property name="launchLock" ref="launchLock"/&gt;
+ * </pre>
  *
  * @author 실행환경 개발팀
  * @since 5.1
@@ -79,6 +92,7 @@ public class EgovJobExecutionPolicyLauncher implements JobLauncher {
     private boolean blockDuplicateJobName = true;
     private int maxConcurrentJobs = 0;
     private long staleExecutionTimeoutMillis = 0L;
+    private EgovJdbcResourceLock launchLock;
 
     /**
      * @param delegate    실제 실행을 맡길 JobLauncher
@@ -114,8 +128,48 @@ public class EgovJobExecutionPolicyLauncher implements JobLauncher {
         this.staleExecutionTimeoutMillis = staleExecutionTimeoutMillis;
     }
 
+    /**
+     * 같은 Job 이름의 실행 조회와 실행을 한 서버만 하도록 막는 DB 락(기본 null = 사용 안 함).
+     *
+     * <p>{@code blockDuplicateJobName} 이 true 일 때 적용하며, 락을 얻지 못하면 기다리지 않고
+     * {@link JobExecutionAlreadyRunningException} 을 던진다. 위임한 {@link JobLauncher} 가 반환할 때까지 락을 유지한다. 서버
+     * 다운으로 남은 락을 자동으로 정리하려면 락의 {@code expireMillis} 를 지정한다. Job 이 실행 중일 때 락이 만료되어도 실행 이력
+     * 조회에서 중복을 거부하므로 Job 의 전체 실행 시간보다 짧게 지정해도 된다.</p>
+     */
+    public void setLaunchLock(EgovJdbcResourceLock launchLock) {
+        this.launchLock = launchLock;
+    }
+
     @Override
     public JobExecution run(Job job, JobParameters jobParameters) throws JobExecutionAlreadyRunningException,
+            JobRestartException, JobInstanceAlreadyCompleteException, JobParametersInvalidException {
+
+        if (launchLock == null || !blockDuplicateJobName) {
+            return launch(job, jobParameters);
+        }
+        String resourceId = "job-launch:" + job.getName();
+        String ownerId = UUID.randomUUID().toString();
+        if (!launchLock.tryAcquire(resourceId, ownerId)) {
+            throw new JobExecutionAlreadyRunningException("Job '" + job.getName()
+                    + "' is being launched by another server; duplicate launch is blocked by policy");
+        }
+        try {
+            return launch(job, jobParameters);
+        } finally {
+            releaseLaunchLock(resourceId, ownerId);
+        }
+    }
+
+    private void releaseLaunchLock(String resourceId, String ownerId) {
+        try {
+            launchLock.release(resourceId, ownerId);
+        } catch (DataAccessException ex) {
+            // 이미 끝난 실행의 결과나 예외를 락 해제 실패로 덮어쓰지 않는다
+            LOGGER.error("Failed to release launch lock '{}' owned by {}", resourceId, ownerId, ex);
+        }
+    }
+
+    private JobExecution launch(Job job, JobParameters jobParameters) throws JobExecutionAlreadyRunningException,
             JobRestartException, JobInstanceAlreadyCompleteException, JobParametersInvalidException {
 
         if (blockDuplicateJobName) {
