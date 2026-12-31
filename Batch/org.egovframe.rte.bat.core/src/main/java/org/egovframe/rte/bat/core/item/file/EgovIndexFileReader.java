@@ -26,11 +26,19 @@ import org.springframework.batch.item.file.mapping.DefaultLineMapper;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FilenameFilter;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -52,8 +60,9 @@ public class EgovIndexFileReader<T> implements ItemStreamReader<T> {
     private static final Logger LOGGER = LoggerFactory.getLogger(EgovIndexFileReader.class);
     private static final String INDEX_FILE_UNIQUE_KEY = "_NDX";
     private static final int INDEX_NUMBER_LENGTH = 14;
-    private ItemReader<T> reader;
-    private String stepName;
+    private static final String INPUT_KEY_PREFIX = "EgovIndexFileReader.input.";
+    private static final String DIGEST_KEY_PREFIX = "EgovIndexFileReader.sha256.";
+    private FlatFileItemReader<T> reader;
 
     private ResourceLoader resourceLoader;
     private Resource resource;
@@ -91,32 +100,67 @@ public class EgovIndexFileReader<T> implements ItemStreamReader<T> {
         this.lineMapper = lineMapper;
     }
 
+    /**
+     * 새 실행에서만 상대 순번으로 파일을 선택합니다. 재시작 시에는 저장한 파일의 읽기 위치를 사용합니다.
+     */
     @BeforeStep
     public void beforeStep(StepExecution stepExecution) {
-        this.stepName = stepExecution.getStepName();
-        configureReaderIndexResouce();
+        configureReaderIndexResource(stepExecution.getExecutionContext());
     }
 
     @Override
     public void close() throws ItemStreamException {
-        if (this.reader instanceof ItemStream) {
-            ((ItemStream) this.reader).close();
+        if (reader != null) {
+            reader.close();
         }
     }
 
     @Override
     public void open(ExecutionContext executionContext) throws ItemStreamException {
-        // ItemReader 생성
         makeIndexItemReader();
-        if (this.reader instanceof ItemStream) {
-            ((ItemStream) this.reader).open(executionContext);
+        if (indexResource != null) {
+            String key = DIGEST_KEY_PREFIX + indexResource;
+            if (!executionContext.containsKey(key) && executionContext.getInt("FlatFileItemReader.read.count", 0) > 0) {
+                throw new ItemStreamException("Cannot resume indexed input without the original checksum: " + indexResource);
+            }
+            reader.setBufferedReaderFactory((source, encoding) -> openVerifiedFile(source, encoding, executionContext, key));
+        }
+        reader.open(executionContext);
+    }
+
+    // 체크섬을 확인한 파일을 다시 열지 않고 같은 핸들로 처음부터 읽습니다.
+    private static BufferedReader openVerifiedFile(Resource source, String encoding, ExecutionContext context,
+                                                   String key) throws IOException {
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+
+        FileInputStream input = new FileInputStream(source.getFile());
+        BufferedReader result = null;
+        try {
+            new DigestInputStream(input, digest).transferTo(OutputStream.nullOutputStream());
+            String actual = HexFormat.of().formatHex(digest.digest());
+            if (context.containsKey(key) && !actual.equals(context.getString(key))) {
+                throw new ItemStreamException("Indexed input content changed: " + source.getFilename());
+            }
+            input.getChannel().position(0);
+            context.putString(key, actual);
+            result = new BufferedReader(new InputStreamReader(input, encoding));
+            return result;
+        } finally {
+            if (result == null) {
+                input.close();
+            }
         }
     }
 
     @Override
     public void update(ExecutionContext executionContext) throws ItemStreamException {
-        if (this.reader instanceof ItemStream) {
-            ((ItemStream) this.reader).update(executionContext);
+        if (reader != null) {
+            reader.update(executionContext);
         }
     }
 
@@ -130,9 +174,9 @@ public class EgovIndexFileReader<T> implements ItemStreamReader<T> {
     private void makeIndexItemReader() throws ItemStreamException {
         this.reader = new FlatFileItemReader<T>();
         try {
-            ((FlatFileItemReader<T>) this.reader).setLineMapper(lineMapper);
-            ((FlatFileItemReader<T>) this.reader).setResource(resource);
-            ((FlatFileItemReader<T>) this.reader).afterPropertiesSet();
+            reader.setLineMapper(lineMapper);
+            reader.setResource(resource);
+            reader.afterPropertiesSet();
         } catch (IllegalStateException e) {
             closeReaderOnFailure();
             throw new ItemStreamException("[" + e.getClass().getSimpleName() + "] FlatFileItemReader 설정이 완료되지 않았습니다. : " + e.getMessage(), e);
@@ -150,9 +194,7 @@ public class EgovIndexFileReader<T> implements ItemStreamReader<T> {
     private void closeReaderOnFailure() {
         if (this.reader != null) {
             try {
-                if (this.reader instanceof ItemStream) {
-                    ((ItemStream) this.reader).close();
-                }
+                reader.close();
             } catch (ItemStreamException e) {
                 LOGGER.debug("[" + e.getClass().getSimpleName() + "] Reader close failed during cleanup after init failure : {}", e.getMessage());
             } catch (Exception e) {
@@ -163,7 +205,7 @@ public class EgovIndexFileReader<T> implements ItemStreamReader<T> {
         }
     }
 
-    private void configureReaderIndexResouce() {
+    private void configureReaderIndexResource(ExecutionContext context) {
         // Input Resource Type에 따라 필요한 설정 값 세팅
         int index = indexResource.lastIndexOf("/");
         String resourceFileName = indexResource.substring(index + 1);
@@ -190,12 +232,32 @@ public class EgovIndexFileReader<T> implements ItemStreamReader<T> {
         Pattern p = Pattern.compile("^[a-zA-Z0-9_]+" + INDEX_FILE_UNIQUE_KEY + "\\([+-]?[0-9]+\\)[a-zA-Z0-9_.]*$");
         Matcher m = p.matcher(resourceFileName);
         if (m.find()) {
-            index = resourceFileName.indexOf(INDEX_FILE_UNIQUE_KEY);
-            indexFileHeader = resourceFileName.substring(0, index + INDEX_FILE_UNIQUE_KEY.length());
+            indexFileHeader = resourceFileName.substring(0, resourceFileName.indexOf('('));
         } else {
             throw new RuntimeException("The FileNamePattern is invalid(Resouce Property). example : 'FileName'+'_NDX(number)'");
         }
 
+        String inputKey = INPUT_KEY_PREFIX + indexResource;
+        String fileName;
+        if (context.containsKey(inputKey)) {
+            fileName = context.getString(inputKey);
+        } else {
+            // 이전 버전에서 읽은 건수만 남긴 경우에는 어느 파일의 위치인지 확정할 수 없습니다.
+            if (context.getInt("FlatFileItemReader.read.count", 0) > 0) {
+                throw new ItemStreamException("Cannot resume indexed input without the original filename: " + indexResource);
+            }
+            fileName = selectFileName(resourceDirectory);
+        }
+
+        if (!fileName.matches(Pattern.quote(indexFileHeader) + "_\\d{" + INDEX_NUMBER_LENGTH + "}[a-zA-Z0-9_.]*")) {
+            throw new ItemStreamException("Invalid indexed input filename: " + fileName);
+        }
+        String path = org.apache.commons.io.FilenameUtils.concat(resourceDirectory, fileName);
+        this.resource = resourceLoader.getResource(path);
+        context.putString(inputKey, fileName);
+    }
+
+    private String selectFileName(String resourceDirectory) {
         Resource resourceIndex = resourceLoader.getResource(resourceDirectory);
         File dir = null;
 
@@ -243,22 +305,7 @@ public class EgovIndexFileReader<T> implements ItemStreamReader<T> {
             throw new RuntimeException("The file specified by the index does not exist. Please check the range. (" + indexKey + ")");
         }
 
-        String nominatedFileName = indexFileList.get(indexFileList.size() + indexKeyNo - 1);
-
-        Pattern patternFile = Pattern.compile("^[a-zA-Z0-9_]+" + INDEX_FILE_UNIQUE_KEY + "_" + "\\d{" + INDEX_NUMBER_LENGTH + "}[a-zA-Z0-9_.]*$");
-        Matcher matcherFile = patternFile.matcher(nominatedFileName);
-
-        if (!matcherFile.find()) {
-            LOGGER.debug("### EgovIndexFileReader RconfigureReaderIndexResouce() Result : index file type - FAIL");
-            throw new RuntimeException("The rules for filenames that ItemReader should read are not correct. example : 'FileName'+'_NDX_'+'YYYYMMDDhhmmss'");
-        } else {
-            LOGGER.debug("### EgovIndexFileReader RconfigureReaderIndexResouce() Result : index file type - OK");
-        }
-
-        String convertResource = org.apache.commons.io.FilenameUtils.concat(resourceDirectory, nominatedFileName);
-        LOGGER.debug("### EgovIndexFileReader configureReaderIndexResouce() Convert Resource Path : {}", convertResource);
-
-        this.resource = resourceLoader.getResource(convertResource);
+        return indexFileList.get(indexFileList.size() + indexKeyNo - 1);
     }
 
 }
