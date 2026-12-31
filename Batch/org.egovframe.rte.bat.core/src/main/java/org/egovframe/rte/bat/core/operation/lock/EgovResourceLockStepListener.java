@@ -24,8 +24,9 @@ import org.springframework.batch.core.StepExecutionListener;
 /**
  * Step 시작 전에 자원 락을 얻고 종료 시 해제하는 {@link StepExecutionListener}.
  *
- * <p>소유자 식별자는 {@code jobName#jobExecutionId} 로 자동 구성되어 실행 단위로 구분된다. 대기 시간 안에 얻지 못하면
- * {@link EgovResourceLockException} 으로 Step 을 실패시키고, Step 성공·실패와 무관하게 종료 시 락을 해제한다.</p>
+ * <p>소유자 식별자는 {@code jobName#jobExecutionId:stepExecutionId}로 구성합니다. 실행 ID가 아직 없는 Step은
+ * 이름으로 구분합니다. 대기 시간 안에 락을 얻지 못하면 {@link EgovResourceLockException}으로 Step을 실패시키고,
+ * 종료 시에는 해당 Step 실행이 소유한 락만 해제합니다.</p>
  *
  * <pre>
  * &lt;bean class="org.egovframe.rte.bat.core.operation.lock.EgovResourceLockStepListener"&gt;
@@ -107,9 +108,11 @@ public class EgovResourceLockStepListener implements StepExecutionListener {
     }
 
     private String ownerId(StepExecution stepExecution) {
-        return stepExecution.getJobExecution().getJobInstance() == null
-                ? "job#" + stepExecution.getJobExecutionId()
-                : stepExecution.getJobExecution().getJobInstance().getJobName() + "#" + stepExecution.getJobExecutionId();
+        var instance = stepExecution.getJobExecution().getJobInstance();
+        String jobName = instance == null ? "job" : instance.getJobName();
+        Long stepId = stepExecution.getId();
+        return jobName + "#" + stepExecution.getJobExecutionId() + ":"
+                + (stepId == null ? "name=" + stepExecution.getStepName() : stepId);
     }
 
 }
