@@ -28,7 +28,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Fallback;
 import org.springframework.security.access.ConfigAttribute;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyAuthoritiesMapper;
@@ -143,7 +145,9 @@ public class EgovSecurityConfiguration {
         }
     }
 
+    // 기존 DataSource 의 별칭 : Spring Boot 의 단일 DataSource 판정에서 제외
     @Bean
+    @Fallback
     public DataSourceFactoryBean securityDataSourceFactoryBean() {
         return new DataSourceFactoryBean(properties);
     }
@@ -227,6 +231,7 @@ public class EgovSecurityConfiguration {
     }
 
     @Bean
+    @DependsOnDatabaseInitialization
     public SecuredObjectDAO securedObjectDAO(DataSourceFactoryBean securityDataSourceFactoryBean) {
         SecuredObjectDAO dao = new SecuredObjectDAO();
         dao.setDataSource(securityDataSourceFactoryBean.getObject());
