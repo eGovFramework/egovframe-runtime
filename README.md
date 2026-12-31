@@ -70,10 +70,10 @@ mvn -Dmaven.test.skip=true -Dencoding=UTF-8 clean install javadoc:jar
  * 2015-09-10 : egovframework.rte.fdl.cmmn.profiles.SpringXmlProfileTest 해당 Junit 에러 수정
  * 2015-09-15 : (전체)Junit 테스트 관련 spring 3.5 관련 DTD > spring 4.0 관련 DTD 변경
  * 2015-09-20 : Spring 4.0.9 관련 업그래이드 실행환경 3.5.1 패치 버전 작업
-     > egovframework.rte.psl.data.mongodb : spring-data-mongodb 1.7.2.RELEAS 업그레이드 
-     > egovframework.rte.psl.data.jpa     : spring-data-jpa 1.8.2.RELEASE 업그레이드
+    - egovframework.rte.psl.data.mongodb : spring-data-mongodb 1.7.2.RELEAS 업그레이드
+	- egovframework.rte.psl.data.jpa     : spring-data-jpa 1.8.2.RELEASE 업그레이드
  * 2015-10-15 : (egovframework.rte.fdl.idgnr) EgovSequenceIdGnrService, EgovSequenceIdGnrServiceImpl Database JDBC Close 관련 보안 코드 적용
-     > 오픈커뮤니티 버그 리포팅 수정 요 Resultset is not closed 에러 관련 수정
+    - 오픈커뮤니티 버그 리포팅 수정 요 Resultset is not closed 에러 관련 수정
 ---- 
  * 2015-03-13 : 실행환경 전체 3.6 반영 (createChecksum 추가)
  * 2015-03-13 : spring 4.1.2 반영
@@ -83,7 +83,7 @@ mvn -Dmaven.test.skip=true -Dencoding=UTF-8 clean install javadoc:jar
  * 2015-03-15 : mybatis 3.3.0 반영
  * 2015-03-15 : mybatis-spring 1.2.3 반영
  * 2015-03-15 : egovframework.rte.psl.data.jpa > spring 4.0.9 pom 충돌 대응 정리
- * 2015-03-15 : egovframework.rte.bat.core 팩키지 deprecated 관련 처리 
+ * 2015-03-15 : egovframework.rte.bat.core 팩키지 deprecated 관련 처리
     - org.springframework.scheduling.quartz.SimpleTriggerBean(Spring 4.1.x삭제됨 junit 수정)
 	- org.springframework.scheduling.quartz.SimpleTriggerBean >  org.springframework.scheduling.quartz.CronTriggerFactoryBean
 	- egovframework.rte.bat.core/src/test/resources/META-INF/spring/launch/context-scheduler.xml 수정
