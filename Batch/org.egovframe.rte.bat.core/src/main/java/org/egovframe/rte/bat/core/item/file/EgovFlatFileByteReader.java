@@ -54,14 +54,13 @@ public class EgovFlatFileByteReader<T> extends AbstractItemCountingItemStreamIte
     private static final int UNIX_CRLF = 1;
     private static final int WINDOWS_CRLF = 2;
     private int lineCrlf = WINDOWS_CRLF;
-    byte[] b = null;
+    private byte[] recordBuffer;
     private RecordSeparatorPolicy recordSeparatorPolicy = new SimpleRecordSeparatorPolicy();
     private EgovByteReaderFactory bufferedReaderFactory = new EgovByteReaderFactory();
     private Resource resource;
     private EgovByteReader reader;
     private EgovByteLineMapper<T> lineMapper;
     private int lineCount = 0;
-    private int offset = 0;
     private int length = 0;
     private String[] comments = new String[]{"#"};
     private boolean noInput = false;
@@ -188,28 +187,34 @@ public class EgovFlatFileByteReader<T> extends AbstractItemCountingItemStreamIte
     }
 
     /**
-     * OS타입에 따라 다른 인코딩 타입을 가진 파일을 읽어들이는 Method
+     * 줄바꿈을 포함한 고정 길이만큼 읽고, 파일 끝에서만 짧은 레코드를 반환합니다.
      */
     private byte[] readLine() {
-        if (b == null) {
-            b = new byte[length + this.lineCrlf];
+        int size = length + lineCrlf;
+        if (recordBuffer == null || recordBuffer.length != size) {
+            recordBuffer = new byte[size];
         }
 
-        int line = 0;
-
+        int filled = 0;
         try {
-            line = this.reader.read(b, offset, length + this.lineCrlf);
-            if (line < 0) {
-                return null;
+            while (filled < size) {
+                int count = reader.read(recordBuffer, filled, size - filled);
+                if (count < 0) {
+                    break;
+                }
+                filled += count;
             }
-            lineCount++;
         } catch (IOException e) {
             noInput = true;
-            throw new NonTransientFlatFileException("Unable to read from resource: [" + resource + "]", e, line + "", lineCount);
+            throw new NonTransientFlatFileException("Unable to read from resource: [" + resource + "]", e,
+                    Integer.toString(filled), lineCount);
         }
 
-        // read()는 요청 길이 충전 미보장(짧은 마지막 레코드 등) : 재사용 버퍼 b 의 잔여 바이트가 섞이지 않게 읽은 만큼만 반환
-        return line == b.length ? b : java.util.Arrays.copyOf(b, offset + line);
+        if (filled == 0) {
+            return null;
+        }
+        lineCount++;
+        return filled == size ? recordBuffer : java.util.Arrays.copyOf(recordBuffer, filled);
     }
 
     @Override
