@@ -8,7 +8,7 @@
 
 ## ✨ 주요 기능
 
-- **ARIA 암호화 서비스**: 한국 국가 표준 암호화 알고리즘인 ARIA를 사용한 바이트 · 숫자 · 파일 암호화/복호화
+- **ARIA 암호화 서비스**: 한국 국가 표준 암호화 알고리즘인 ARIA를 사용한 바이트 · 파일 암호화/복호화
 - **일반 암호화 서비스**: PBE(Jasypt) 기반 범용 암호화/복호화
 - **환경설정 값 암호화**: 설정 파일의 민감한 값 암호화/복호화, **DB 접속 정보(Globals.DbType 등) 자동 복호화**
 - **Digest 서비스**: 해시 알고리즘을 사용한 메시지 다이제스트 생성 및 검증
@@ -146,10 +146,9 @@ public DataSource dataSource(EgovEnvCryptoService envCryptoService) {
 @Autowired
 private EgovARIACryptoService ariaCryptoService;
 
-// 바이트 · 숫자
+// 바이트
 byte[] encrypted = ariaCryptoService.encrypt("plaintext".getBytes(StandardCharsets.UTF_8), "your-secure-key");
 byte[] decrypted = ariaCryptoService.decrypt(encrypted, "your-secure-key");
-BigDecimal encryptedNumber = ariaCryptoService.encrypt(new BigDecimal("123.45"), "your-secure-key");
 
 // 파일 (대상 파일은 덮어씀)
 ariaCryptoService.encrypt(new File("plain.txt"), "your-secure-key", new File("plain.enc"));
@@ -157,6 +156,8 @@ ariaCryptoService.decrypt(new File("plain.enc"), "your-secure-key", new File("pl
 ```
 
 전달한 비밀번호가 `algorithm-key-hash` 와 일치하지 않으면 `IllegalArgumentException("password not matched!!!")` 이 발생합니다.
+
+ARIA 서비스는 `BigDecimal` 을 지원하지 않아 `UnsupportedOperationException` 이 발생합니다. 숫자는 `EgovGeneralCryptoService` 를 사용하세요.
 
 ### 환경설정 값 암호화 서비스
 
