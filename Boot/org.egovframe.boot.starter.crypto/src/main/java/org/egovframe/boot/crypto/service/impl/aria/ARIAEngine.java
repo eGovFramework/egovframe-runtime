@@ -12,6 +12,7 @@ package org.egovframe.boot.crypto.service.impl.aria;
 
 import java.io.PrintStream;
 import java.security.InvalidKeyException;
+import java.util.Arrays;
 import java.util.Date;
 
 /**
@@ -755,7 +756,7 @@ public class ARIAEngine {
 
     @SuppressWarnings("static-access")
     byte[] encrypt(byte[] sbuffer, int ioffset) throws InvalidKeyException {
-        byte[] inDataBuffer = padding.addPadding(sbuffer, blockSize);
+        byte[] inDataBuffer = pad(sbuffer);
         byte[] encryptBytes = new byte[inDataBuffer.length];
 
         int rt = inDataBuffer.length / this.blockSize;
@@ -800,8 +801,37 @@ public class ARIAEngine {
             this.decrypt(sSource, ioffset, sTarget, 0);
             System.arraycopy(sTarget, 0, decryptBytes, (j * blockSize), blockSize);
         }
-        return padding.removePadding(decryptBytes, blockSize);
+        return unpad(decryptBytes);
 
+    }
+
+    /** 블록 길이의 배수인 데이터는 패딩 없이 암호화하되, 복호화할 때 끝부분이 패딩으로 처리될 데이터에만 한 블록을 추가한다. */
+    private byte[] pad(byte[] source) {
+        if (source.length % blockSize != 0) {
+            return padding.addPadding(source, blockSize);
+        }
+        if (source.length > 0 && unpad(source).length == source.length) {
+            return source;
+        }
+        byte[] padded = Arrays.copyOf(source, source.length + blockSize);
+        padded[padded.length - 1] = (byte) blockSize;
+        return padded;
+    }
+
+    private byte[] unpad(byte[] source) {
+        if (source.length == 0) {
+            return source;
+        }
+        int start = source.length - blockSize;
+        if (source[source.length - 1] != blockSize) {
+            return padding.removePadding(source, blockSize);
+        }
+        for (int i = start; i < source.length - 1; i++) {
+            if (source[i] != 0) {
+                return source;
+            }
+        }
+        return Arrays.copyOf(source, start);
     }
 
     public byte[] decrypt(byte[] encryptBytes, byte[] szKey) throws InvalidKeyException {
