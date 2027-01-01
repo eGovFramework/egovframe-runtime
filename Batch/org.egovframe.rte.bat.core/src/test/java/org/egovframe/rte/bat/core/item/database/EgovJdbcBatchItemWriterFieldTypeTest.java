@@ -8,13 +8,18 @@ import org.springframework.batch.item.Chunk;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
+import java.lang.reflect.Proxy;
+import java.math.BigInteger;
+import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -67,6 +72,24 @@ class EgovJdbcBatchItemWriterFieldTypeTest {
         assertEquals(List.of(day.atStartOfDay()), column("createdAt", LocalDateTime.class));
     }
 
+    /** PostgreSQL·MariaDB·Oracle 드라이버는 BIGINT 로 받은 큰 값을 오류 없이 자르므로 드라이버에 전달하는 값을 확인한다. */
+    @Test
+    void bigIntegerIsNotBoundAsBigint() throws Exception {
+        var calls = new ArrayList<String>();
+        var statement = (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{PreparedStatement.class},
+                (proxy, method, args) -> {
+                    calls.add(method.getName() + Arrays.toString(args));
+                    return null;
+                });
+        var setter = new EgovMethodMapItemPreparedStatementSetter<Account>();
+        var getters = Map.of("total", Account.class.getMethod("getTotal"));
+
+        setter.setValues(new Account(BigInteger.TWO.pow(70)), statement, new String[]{"total"}, new String[]{"BigInteger"}, getters);
+        setter.setValues(new Account(null), statement, new String[]{"total"}, new String[]{"BigInteger"}, getters);
+
+        assertEquals(List.of("setBigDecimal[1, 1180591620717411303424]", "setBigDecimal[1, null]"), calls);
+    }
+
     private void write(Receipt... receipts) throws Exception {
         var writer = new EgovJdbcBatchItemWriter<Receipt>();
         writer.setDataSource(jdbc.getDataSource());
@@ -79,6 +102,18 @@ class EgovJdbcBatchItemWriterFieldTypeTest {
 
     private <V> List<V> column(String name, Class<V> type) {
         return jdbc.query("SELECT " + name + " FROM RECEIPT", (rs, row) -> rs.getObject(1, type));
+    }
+
+    public static class Account {
+        private final BigInteger total;
+
+        Account(BigInteger total) {
+            this.total = total;
+        }
+
+        public BigInteger getTotal() {
+            return total;
+        }
     }
 
     public static class Receipt {

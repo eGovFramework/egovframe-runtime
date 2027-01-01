@@ -21,6 +21,7 @@ import org.springframework.util.ReflectionUtils;
 
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -75,6 +76,9 @@ public class EgovMethodMapItemPreparedStatementSetter<T> extends EgovItemPrepare
                     ps.setFloat(i + 1, (Float) value);
                 } else if (sqlTypes[i].equals("BigDecimal")) {
                     ps.setBigDecimal(i + 1, (BigDecimal) value);
+                } else if (sqlTypes[i].equals("BigInteger")) {
+                    // BIGINT 로 설정하면 long 범위를 넘는 값을 일부 드라이버가 오류 없이 잘라 저장한다
+                    ps.setBigDecimal(i + 1, value == null ? null : new BigDecimal((BigInteger) value));
                 } else if (sqlTypes[i].equals("byte[]")) {
                     ps.setBytes(i + 1, (byte[]) value);
                 } else {
