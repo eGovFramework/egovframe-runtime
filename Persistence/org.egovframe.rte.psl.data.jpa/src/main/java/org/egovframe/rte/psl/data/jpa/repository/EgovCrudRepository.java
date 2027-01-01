@@ -92,9 +92,10 @@ public interface EgovCrudRepository<T, ID> extends EgovJpaRepository<T, ID> {
      */
     @Transactional(noRollbackFor = IllegalArgumentException.class)
     default T softDeleteById(ID id) {
-        T entity = lockForSoftDelete(id).orElseThrow(
-                () -> new IllegalArgumentException("Entity to soft-delete not found: id=" + id));
-        return softDelete(entity);
+        // 없는 행을 잠그면 MySQL·MariaDB 가 범위 잠금을 걸어 이후 등록끼리 교착될 수 있으므로 먼저 확인한다
+        Optional<T> entity = existsById(id) ? lockForSoftDelete(id) : Optional.empty();
+        return softDelete(entity.orElseThrow(
+                () -> new IllegalArgumentException("Entity to soft-delete not found: id=" + id)));
     }
 
     /**

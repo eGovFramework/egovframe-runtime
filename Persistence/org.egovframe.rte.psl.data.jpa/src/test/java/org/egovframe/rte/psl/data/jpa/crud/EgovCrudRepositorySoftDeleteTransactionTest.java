@@ -13,6 +13,11 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -46,6 +51,21 @@ class EgovCrudRepositorySoftDeleteTransactionTest {
         Integer id = repository.save(new Employee("이영희", "감사과")).getId();
         assertTrue(repository.softDeleteById(id).isDeleted());
         assertTrue(repository.findById(id).orElseThrow().isDeleted());
+    }
+
+    @Test
+    void missingIdDoesNotRequestRowLock() {
+        List<String> calls = new ArrayList<>();
+        EmployeeRepository recording = (EmployeeRepository) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{EmployeeRepository.class}, (proxy, method, args) -> {
+                    if (method.isDefault()) {
+                        return InvocationHandler.invokeDefault(proxy, method, args);
+                    }
+                    calls.add(method.getName());
+                    return method.invoke(repository, args);
+                });
+        assertThrows(IllegalArgumentException.class, () -> recording.softDeleteById(-999));
+        assertEquals(List.of("existsById"), calls);
     }
 
     @Test
