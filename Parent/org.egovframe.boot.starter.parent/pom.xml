@@ -93,6 +93,7 @@
         <commons-dbcp2.version>2.14.0</commons-dbcp2.version>
         <quartz.version>2.5.2</quartz.version>
         <httpclient5.version>5.6.1</httpclient5.version><!--web-config-parent 와 동일-->
+        <httpcore5.version>5.4</httpcore5.version><!-- httpclient5 5.6.1 요구 버전 (Boot 3.5.16 기본값 5.3.6 은 필요한 클래스가 없음) -->
         <ehcache3.version>3.12.0</ehcache3.version>
         <hibernate-validator.version>8.0.5.Final</hibernate-validator.version>
         <lettuce.version>6.8.2.RELEASE</lettuce.version>

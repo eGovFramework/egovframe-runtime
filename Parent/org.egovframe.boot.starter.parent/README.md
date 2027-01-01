@@ -214,7 +214,7 @@
 
 > Spring Framework·Security·Batch·Data·Integration, Jackson, Log4j2, SLF4J, Lombok 등은 `egovframe-rte-root` 5.1.0 BOM 값과 동일하게 정렬되어 있습니다.
 >
-> Spring Boot 의 `dependencyManagement` 에 직접 선언된 항목은 `egovframe-rte-root` import 보다 우선하므로, 값이 다른 항목은 Boot 속성으로 재정의해 runtime 값에 맞췄습니다: Hibernate Validator 8.0.5.Final, Lettuce 6.8.2.RELEASE, R2DBC H2 1.1.0.RELEASE, MySQL Connector/J 26.7.0, Ehcache 3.12.0. 또한 HttpClient5 는 egovframe-web-config-parent 와 같은 5.6.1 로 맞췄고, Jakarta WebSocket 은 Boot 기준 2.1.1(Jakarta EE 10) 입니다(egovframe-web-config-parent 는 2.0.0, Jakarta EE 9.1). Jakarta Annotation · Persistence · Validation API 는 Spring Boot 3.5.16(Jakarta EE 10, Hibernate 6.6) 기준 버전(2.1.1 / 3.1.0 / 3.0.2)을 따릅니다. Persistence 는 `egovframe-rte-root` 도 3.1.0 이며, JPA 3.2 로 올리면 Hibernate 6.6 의 `EntityManagerFactory` 생성이 실패합니다. MongoDB 는 `mongodb.version` 을 5.13.0 으로 재정의해 드라이버와 bson 버전을 맞췄습니다.
+> Spring Boot 의 `dependencyManagement` 에 직접 선언된 항목은 `egovframe-rte-root` import 보다 우선하므로, 값이 다른 항목은 Boot 속성으로 재정의해 runtime 값에 맞췄습니다: Hibernate Validator 8.0.5.Final, Lettuce 6.8.2.RELEASE, R2DBC H2 1.1.0.RELEASE, MySQL Connector/J 26.7.0, Ehcache 3.12.0. 또한 HttpClient5 는 egovframe-web-config-parent 와 같은 5.6.1 로, HttpCore5 는 HttpClient5 5.6.1 이 요구하는 5.4 로 맞췄고, Jakarta WebSocket 은 Boot 기준 2.1.1(Jakarta EE 10) 입니다(egovframe-web-config-parent 는 2.0.0, Jakarta EE 9.1). Jakarta Annotation · Persistence · Validation API 는 Spring Boot 3.5.16(Jakarta EE 10, Hibernate 6.6) 기준 버전(2.1.1 / 3.1.0 / 3.0.2)을 따릅니다. Persistence 는 `egovframe-rte-root` 도 3.1.0 이며, JPA 3.2 로 올리면 Hibernate 6.6 의 `EntityManagerFactory` 생성이 실패합니다. MongoDB 는 `mongodb.version` 을 5.13.0 으로 재정의해 드라이버와 bson 버전을 맞췄습니다.
 
 ### 빌드 플러그인
 
