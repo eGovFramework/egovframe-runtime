@@ -18,7 +18,9 @@ package org.egovframe.rte.bat.core.operation.lock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import javax.sql.DataSource;
 import java.sql.Timestamp;
@@ -103,6 +105,9 @@ public class EgovJdbcResourceLock {
     /**
      * 락 획득을 1회 시도한다(비대기).
      *
+     * <p>다른 서버와 경합해 DB 교착이나 잠금 대기 시간 초과가 발생하면 획득 실패로 처리한다. 진행 중인 트랜잭션에서 호출했다면
+     * 그 트랜잭션이 롤백되었을 수 있으므로 예외를 그대로 던진다.</p>
+     *
      * @param resourceId 자원 식별자(예: 파일 경로, 논리 자원명)
      * @param ownerId    소유자 식별자(예: jobName#executionId, 호스트명)
      * @return 획득 성공 여부
@@ -110,7 +115,20 @@ public class EgovJdbcResourceLock {
     public boolean tryAcquire(String resourceId, String ownerId) {
         requireText(resourceId, "resourceId");
         requireText(ownerId, "ownerId");
+        try {
+            return attemptAcquire(resourceId, ownerId);
+        } catch (PessimisticLockingFailureException ex) {
+            // 호출자의 트랜잭션은 이미 롤백되었을 수 있으므로 숨기지 않는다
+            if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                throw ex;
+            }
+            // MySQL 은 락 행이 지워질 때 같은 행의 INSERT 를 기다리던 여러 서버 중 일부를 교착으로 실패시킨다
+            LOGGER.debug("Resource lock not acquired due to a database lock conflict: {} by {}", resourceId, ownerId, ex);
+            return false;
+        }
+    }
 
+    private boolean attemptAcquire(String resourceId, String ownerId) {
         if (insertLock(resourceId, ownerId)) {
             LOGGER.debug("Resource lock acquired: {} by {}", resourceId, ownerId);
             return true;

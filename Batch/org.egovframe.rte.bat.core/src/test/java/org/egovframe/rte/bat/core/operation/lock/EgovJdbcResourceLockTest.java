@@ -7,12 +7,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobInstance;
 import org.springframework.batch.core.StepExecution;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.sql.DataSource;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
+import java.sql.SQLTransactionRollbackException;
 import java.sql.Statement;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -162,6 +166,36 @@ public class EgovJdbcResourceLockTest {
         assertFalse(raceArmed.get());
         assertFalse(lock.release(resourceId, "jobA#1"));
         assertTrue(lock.release(resourceId, "jobC#9"));
+    }
+
+    /** MySQL 은 락 행이 지워질 때 같은 행의 INSERT 를 기다리던 서버 중 일부를 교착으로 실패시킨다. */
+    @Test
+    public void testAcquireKeepsWaitingAfterDeadlock() {
+        AtomicBoolean deadlockArmed = new AtomicBoolean(true);
+        EgovJdbcResourceLock lock = new EgovJdbcResourceLock(racingDataSource(dataSource, sql -> {
+            if (sql.startsWith("INSERT") && deadlockArmed.compareAndSet(true, false)) {
+                throw new SQLTransactionRollbackException("Deadlock found when trying to get lock", "40001", 1213);
+            }
+        }));
+
+        assertTrue(lock.acquire("deadlocked", "waiter#1", 5000L, 10L));
+
+        assertFalse(deadlockArmed.get());
+        assertTrue(lock.release("deadlocked", "waiter#1"));
+    }
+
+    @Test
+    public void testDeadlockInCallerTransactionIsNotHidden() {
+        DataSource deadlocking = racingDataSource(dataSource, sql -> {
+            if (sql.startsWith("INSERT")) {
+                throw new SQLTransactionRollbackException("Deadlock found when trying to get lock", "40001", 1213);
+            }
+        });
+        EgovJdbcResourceLock lock = new EgovJdbcResourceLock(deadlocking);
+        TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(deadlocking));
+
+        assertThrows(PessimisticLockingFailureException.class,
+                () -> transaction.execute(status -> lock.tryAcquire("deadlocked", "caller#1")));
     }
 
     /** 특정 SQL 이 준비되기 직전에 훅을 실행하는 DataSource 프록시(경쟁 조건 재현용). */
