@@ -15,10 +15,15 @@
  */
 package org.egovframe.rte.psl.data.jpa.repository;
 
+import jakarta.persistence.LockModeType;
 import org.egovframe.rte.psl.data.jpa.entity.EgovSoftDeletable;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.NoRepositoryBean;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 /**
  * 소프트 삭제를 지원하는 공통 CRUD 리포지토리.
@@ -65,16 +70,32 @@ public interface EgovCrudRepository<T, ID> extends EgovJpaRepository<T, ID> {
     }
 
     /**
+     * 논리 삭제할 행을 잠그고 조회한다. {@link #softDeleteById} 가 트랜잭션 안에서 호출한다.
+     *
+     * @param id 식별자
+     * @return 잠근 엔티티
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from #{#entityName} e where id(e) = ?1")
+    Optional<T> lockForSoftDelete(ID id);
+
+    /**
      * 식별자로 조회해 논리 삭제한다.
+     *
+     * <p>조회한 행을 잠그고 한 트랜잭션에서 저장하므로, 동시에 커밋된 다른 컬럼의 변경을 이전 값으로 덮어쓰지 않는다. 진행 중인
+     * 트랜잭션이 있으면 참여한다. 그 트랜잭션에서 이미 조회한 엔티티는 잠근 뒤에도 먼저 읽은 값을 유지하므로, 동시 수정을 감지해야
+     * 하면 엔티티에 {@code @Version} 을 둔다.</p>
      *
      * @param id 식별자
      * @return 저장된 엔티티
      * @throws IllegalArgumentException 대상이 없거나 {@link EgovSoftDeletable} 이 아닌 경우
      */
+    @Transactional(noRollbackFor = IllegalArgumentException.class)
     default T softDeleteById(ID id) {
-        T entity = findById(id).orElseThrow(
-                () -> new IllegalArgumentException("Entity to soft-delete not found: id=" + id));
-        return softDelete(entity);
+        // 없는 행을 잠그면 MySQL·MariaDB 가 범위 잠금을 걸어 이후 등록끼리 교착될 수 있으므로 먼저 확인한다
+        Optional<T> entity = existsById(id) ? lockForSoftDelete(id) : Optional.empty();
+        return softDelete(entity.orElseThrow(
+                () -> new IllegalArgumentException("Entity to soft-delete not found: id=" + id)));
     }
 
     /**
