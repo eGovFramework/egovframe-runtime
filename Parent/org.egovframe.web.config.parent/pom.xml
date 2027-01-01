@@ -46,9 +46,10 @@
         <jakarta.json.version>2.0.1</jakarta.json.version>
         <jakarta.json.bind-api.version>2.0.0</jakarta.json.bind-api.version>
         <yasson.version>2.0.4</yasson.version>
-        <jakarta.mail-api.version>2.0.1</jakarta.mail-api.version>
+        <!-- mail-api · activation-api : CXF 가 가져오는 angus-mail · angus-activation 2.0.x 의 요구 버전 (com.sun.* 구현체는 API 를 자체 포함) -->
+        <jakarta.mail-api.version>2.1.5</jakarta.mail-api.version>
         <jakarta.mail.version>2.0.1</jakarta.mail.version>
-        <jakarta.activation-api.version>2.0.1</jakarta.activation-api.version>
+        <jakarta.activation-api.version>2.1.4</jakarta.activation-api.version>
         <jakarta.activation.version>2.0.1</jakarta.activation.version>
         <jakarta.xml.bind-api.version>3.0.1</jakarta.xml.bind-api.version>
         <jaxb.version>3.0.2</jaxb.version>
@@ -289,7 +290,7 @@
                 <artifactId>jakarta.json.bind-api</artifactId>
                 <version>${jakarta.json.bind-api.version}</version>
             </dependency>
-            <!-- Jakarta Mail 2.0 : angus-mail(EE 10) 제외 -->
+            <!-- 메일 구현체는 com.sun.mail 2.0.1, API 는 CXF 의 angus-mail 과 호환되는 버전 -->
             <dependency>
                 <groupId>jakarta.mail</groupId>
                 <artifactId>jakarta.mail-api</artifactId>
