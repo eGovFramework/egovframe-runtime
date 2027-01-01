@@ -141,7 +141,7 @@ Spring Boot를 쓰지 않는 **웹(MVC)** 프로젝트 `pom.xml`에서 BOM을 im
 
 ### Jakarta / 웹
 
-Jakarta EE 9.1 기준 : Servlet(`jakarta.servlet-api` 5.0.0)·JSP(3.0.0)·EL(4.0.0)·JSTL(`jakarta.servlet.jsp.jstl-api` 2.0.0)·Validation(3.0.2, Hibernate Validator 7.0.5.Final)·WebSocket(2.0.0)·JSON(JSON-P 2.0.1, JSON-B 2.0.0)·Mail(`com.sun.mail:jakarta.mail` 2.0.1)·JAXB(API 3.0.1, `jaxb-bom` 3.0.2 — `egovframe-rte-root` 의 4.x 보다 먼저 import)·JAX-WS(3.0)·Faces(3.0.0)·Annotation(2.0.0)·Inject 등 (버전은 `pom.xml` properties 참고)
+Jakarta EE 9.1 기준 : Servlet(`jakarta.servlet-api` 5.0.0)·JSP(3.0.0)·EL(4.0.0)·JSTL(`jakarta.servlet.jsp.jstl-api` 2.0.0)·Validation(3.0.2, Hibernate Validator 7.0.5.Final)·WebSocket(2.0.0)·JSON(JSON-P 2.0.1, JSON-B 2.0.0)·Mail(`com.sun.mail:jakarta.mail` 2.0.1, `jakarta.mail-api` 는 CXF 의 `angus-mail` 에 맞춰 2.1.5)·JAXB(API 3.0.1, `jaxb-bom` 3.0.2 — `egovframe-rte-root` 의 4.x 보다 먼저 import)·JAX-WS(3.0)·Faces(3.0.0)·Annotation(2.0.0)·Inject 등 (버전은 `pom.xml` properties 참고)
 
 > JPA(`jakarta.persistence-api`)·Hibernate ORM 은 `egovframe-rte-root` 버전을 유지합니다. WAS 가 제공하지 않는 애플리케이션 내장 라이브러리이며, Spring Data JPA 가 Hibernate 6.6 을 요구하기 때문입니다.
 
