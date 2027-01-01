@@ -211,6 +211,7 @@
 | Selenium | 4.44.0 | 2026.06.10 |
 | ONNX Runtime | 1.20.0 | - |
 | HuggingFace Tokenizers | 0.32.0 | - |
+| Apache CXF | 4.1.10 (Boot 3.5.16 의 Jetty 12.0 과 호환) | - |
 
 > Spring Framework·Security·Batch·Data·Integration, Jackson, Log4j2, SLF4J, Lombok 등은 `egovframe-rte-root` 5.1.0 BOM 값과 동일하게 정렬되어 있습니다.
 >
