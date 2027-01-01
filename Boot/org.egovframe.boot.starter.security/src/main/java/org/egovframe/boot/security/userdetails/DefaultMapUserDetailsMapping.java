@@ -58,7 +58,7 @@ public class DefaultMapUserDetailsMapping extends EgovUsersByUsernameMapping {
         int cnt = md.getColumnCount();
         for (int i = 1; i <= cnt; i++) {
             // 기본 Locale(tr 등)에 영향받지 않도록 Locale.ROOT
-            String column = md.getColumnName(i).toLowerCase(Locale.ROOT);
+            String column = md.getColumnLabel(i).toLowerCase(Locale.ROOT);
             String value = rs.getString(column);
             map.put(CamelCaseUtil.convert2CamelCase(column), value);
         }

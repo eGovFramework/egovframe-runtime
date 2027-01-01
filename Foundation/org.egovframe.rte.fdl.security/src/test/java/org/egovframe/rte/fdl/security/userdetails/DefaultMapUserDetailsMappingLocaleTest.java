@@ -51,7 +51,7 @@ class DefaultMapUserDetailsMappingLocaleTest {
 
         // 실제 DB(Oracle/HSQLDB 등)는 메타데이터 컬럼명을 대문자로 반환
         EasyMock.expect(md.getColumnCount()).andReturn(1).anyTimes();
-        EasyMock.expect(md.getColumnName(1)).andReturn("USER_ID").anyTimes();
+        EasyMock.expect(md.getColumnLabel(1)).andReturn("USER_ID").anyTimes();
         // ASCII 소문자 컬럼명으로만 값 조회
         // (버그 시 "user_ıd" 로 조회 → nice mock 은 null 반환)
         EasyMock.expect(rs.getString("user_id")).andReturn("honggildong").anyTimes();
